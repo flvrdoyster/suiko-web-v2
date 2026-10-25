@@ -92,7 +92,11 @@
       .then(function () {
         console.log('[suiko-save] saved', files.length, 'files');
         if (window.showToast) window.showToast('세이브 데이터가 저장되었습니다.');
-        if (files.length && !savedOnce) { savedOnce = true; track('save_created'); }
+        if (files.length && !savedOnce) {
+          savedOnce = true;
+          track('save_created');
+          if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+        }
       })
       .catch(function (e) { console.warn('[suiko-save] save failed', e); });
   }
@@ -102,6 +106,9 @@
     if (timer) return;
     timer = setInterval(function () { capture(baseName); }, POLL_MS);
     window.addEventListener('pagehide', function () { capture(baseName); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') capture(baseName);
+    });
     window.addEventListener('beforeunload', function () { capture(baseName); });
   }
 

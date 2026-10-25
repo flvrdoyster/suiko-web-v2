@@ -13,7 +13,10 @@ JP(`jp.html`) 모두 서비스, 공유 디스크 이미지 하나(`docs/final-sh
 - **세이브**: `src/fat16.js`(FAT16 파일 단위 추출/주입) + `docs/suiko-save.js`(부팅 전
   IndexedDB → 디스크 이미지 주입, 부팅 후 폴링으로 변경 감지 시 SAVEDATA만 추출 저장).
   doswasmx의 디스크 전체 저장 방식을 대체, 디렉토리 엔트리 날짜/시각도 같이 보존. 저장/복원 시
-  토스트 알림. `test/fat16.test.js`로 검증.
+  토스트 알림. `test/fat16.test.js`로 검증. 폴링 말고도 `pagehide`·`beforeunload`와 화면이 숨겨질 때
+  (`visibilitychange`)도 저장한다 — 모바일은 앱을 바꿀 때 `pagehide`가 안 오는 경우가 많다. 첫 세이브를 쓴
+  순간 `navigator.storage.persist()`로 저장소를 지우지 말라고 요청한다(받아들일지는 브라우저가 정하고,
+  iOS Safari의 7일 미방문 삭제까지 막지는 못한다). 근거는 gensei-pc98 `emulator/NOTES.md`의 세이브 지속성 절.
 - **세이브 디버그 패널**: `docs/suiko-debug.js`(2026-08) — `kr.html`/`jp.html`에 로드되지만
   URL에 `?debug`/`&debug`가 없으면 즉시 return(버튼·패널·IDB 오픈 전부 안 함). gensei-pc98의
   `docs/debug.js`(디스크 이미지 임포트/익스포트) 이식이되, 저장 구조가 달라 그대로는 안
