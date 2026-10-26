@@ -1087,6 +1087,12 @@ UI를 바탕으로 만들어짐. 같은 사이트 계열(atah.io)에서 서빙�
 - DOM id: `#canvasDiv` vs gensei-pc98 `#canvas-wrap`
 - 기능 적용 범위: 다중 디스크 여부, 버튼 유무 등 리포별 차이
 
+`style.css`의 다음 부분은 gensei-pc98 `style.css`를 기준으로 **똑같이** 유지한다(그쪽을 먼저 고치고
+그대로 옮긴다): `:root` 토큰(글자 크기·색), `body`·`a`·`:focus-visible`·`h1`, `.btn-icon`과
+`a.btn-icon`, `.hint`, `#footer`, `.hub-links`·`.hub-notice`. 색은 그쪽 `docs/NOTES.md`의 색상 토큰
+규칙(역할별 토큰만 쓰고, 같은 역할에 비슷한 값을 따로 두지 않음)을 따른다. 상단바·오버레이·토스트·
+게임패드 등 게임 화면 부분은 아직 토큰으로 옮기지 않았다.
+
 ### 5.3 검색 노출 (SEO)
 
 검색엔진은 서브도메인을 atah.io와 별개 사이트로 보므로 `docs/robots.txt`·`docs/sitemap.xml`을
@@ -1128,9 +1134,11 @@ UI를 바탕으로 만들어짐. 같은 사이트 계열(atah.io)에서 서빙�
   적용한 결과도 빌드와 바이트 단위로 대조한다. 지금 실린 것은 `Hwanse.exe`(CRC `2c7539fa`) 하나 —
   8곳 12B: `0x102D4` 3B NOP과 LOGFONT 7곳(슬롯 0 높이 16·폭 −1, 슬롯 0·1 굵게 제거, 슬롯 2~4 폭
   −1). 4.5에 적은 나무위키 hex 패치와 같은 수정이다
-- 페이지 모양은 gensei-pc98 허브(`index.html`)를 따른다 — 공용 `style.css`(글꼴·바탕·푸터)에 허브의
-  선택 칸 색·왼쪽 막대, 아이콘 링크(`hub-links`), 고지(`hub-notice`), `atah.io/footer.js`. 이 저장소의
-  `style.css`에는 허브 규칙이 없어 페이지 전용 규칙은 `patch.html` 안에 둔다
+- 페이지 모양은 gensei-pc98 허브(`index.html`)를 따른다. 토큰·아이콘 링크(`hub-links`)·고지(`hub-notice`)·
+  푸터는 `style.css`(5.2의 동기화 범위)에서 오고, 카드·파일 칸 같은 페이지 전용 규칙은 `patch.html` 안에
+  두되 색은 토큰만 쓴다. 카드 면과 제목 앞 막대는 허브 선택 칸과 같은 `--surface`·`--accent`, 카드 안
+  글 속 링크는 허브처럼 `--text-2`(호버 `--text`). 가장 밝은 글자(238)는 토큰이 없어 `--text`로 맞추고
+  제목·꼬리표는 굵기로 구분한다
 - 게임 페이지(`kr.html`·`demo.html`) 상단바 왼쪽 칸의 패치 아이콘(`#btn-patch`)이 이 페이지로
   연결된다. gensei-pc98 게임 페이지의 홈 버튼 자리다. `jp.html`은 일본어 페이지라 아이콘을 두지
   않는다(왼쪽 칸 `#topbar-left`는 디버그 버튼이 쓰므로 비워 둔 채 남긴다)

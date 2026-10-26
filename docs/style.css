@@ -19,13 +19,37 @@
   --font-lg: 1.2em;
   --font-md: 0.9em;
   --font-sm: 0.75em;
+  --font-xs: 0.65em;
+
+  color-scheme: dark;
+  --bg: rgba(26, 26, 26, 1);
+  --surface: rgba(38, 38, 38, 1);
+  --surface-2: rgba(51, 51, 51, 1);
+  --border: rgba(255, 255, 255, 0.22);
+  --text: rgba(204, 204, 204, 1);
+  --text-2: rgba(170, 170, 170, 1);
+  --text-3: rgba(119, 119, 119, 1);
+  --accent: rgba(204, 204, 204, 1);
+  --link: rgba(123, 166, 222, 1);
+  --danger: rgba(224, 128, 128, 1);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --backdrop: rgba(0, 0, 0, 0.5);
+
+  --stage-bg: rgba(0, 0, 0, 1);
+  --stage-scrim: rgba(0, 0, 0, 0.85);
+  --stage-toast: rgba(0, 0, 0, 0.7);
+  --stage-btn: rgba(51, 51, 51, 1);
+  --stage-btn-hover: rgba(68, 68, 68, 1);
+  --stage-btn-border: rgba(102, 102, 102, 1);
+  --stage-text: rgba(238, 238, 238, 1);
+  --stage-text-2: rgba(204, 204, 204, 1);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  background: rgba(26, 26, 26, 1);
-  color: rgba(204, 204, 204, 1);
+  background: var(--bg);
+  color: var(--text);
   font-family: 'KoddiUDOnGothic', sans-serif;
   display: flex;
   flex-direction: column;
@@ -46,11 +70,11 @@ body:has(#canvas-wrap) {
 
 a {
   text-decoration: none;
-  color: rgba(123, 166, 222, 1);
+  color: var(--link);
 }
 
 a:visited {
-  color: rgba(90, 133, 185, 1);
+  color: var(--link);
 }
 
 a:hover {
@@ -59,11 +83,11 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid rgba(204, 204, 204, 1);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-h1 { font-size: var(--font-lg); color: rgba(170, 170, 170, 1); margin-top: 8px; }
+h1 { font-size: var(--font-lg); color: var(--text-2); margin-top: 8px; }
 
 /* 좌(디스크) · 중앙(로고) · 우(버튼) 3분할. 좌측 요소 유무와 무관하게 로고는 항상 정중앙 */
 .top-bar {
@@ -133,7 +157,7 @@ h1 { font-size: var(--font-lg); color: rgba(170, 170, 170, 1); margin-top: 8px; 
 .btn-icon {
   background: none;
   border: none;
-  color: rgba(119, 119, 119, 1);
+  color: var(--text-3);
   font-size: 1.6em;
   min-width: 44px;
   min-height: 44px;
@@ -144,10 +168,10 @@ h1 { font-size: var(--font-lg); color: rgba(170, 170, 170, 1); margin-top: 8px; 
   justify-content: center;
 }
 
-.btn-icon:hover { color: rgba(204, 204, 204, 1); }
+.btn-icon:hover { color: var(--accent); }
 a.btn-icon:link,
-a.btn-icon:visited { color: rgba(119, 119, 119, 1); }
-a.btn-icon:hover { color: rgba(204, 204, 204, 1); text-decoration: none; }
+a.btn-icon:visited { color: var(--text-3); }
+a.btn-icon:hover { color: var(--accent); text-decoration: none; }
 
 /* 데스크톱(마우스)에서는 게임패드·상단바 접기 버튼 숨김 */
 @media (hover: hover) and (pointer: fine) {
@@ -260,101 +284,44 @@ button {
 
 .disk-panel button:hover { background: rgba(68, 68, 68, 1); }
 
-.hint { font-size: var(--font-sm); color: rgba(85, 85, 85, 1); }
+.hint { font-size: var(--font-sm); color: var(--text-3); }
 
-#footer .site-version { color: rgba(102, 102, 102, 1); letter-spacing: 0.05em; }
+#footer .site-version { color: var(--text-3); letter-spacing: 0.05em; }
 
 #footer {
   font-size: var(--font-sm);
-  color: rgba(85, 85, 85, 1);
+  color: var(--text-3);
   text-align: center;
   margin-top: 20px;
   padding-top: 16px;
   width: 640px;
   border-top: 1px solid;
-  border-image: linear-gradient(to right, transparent, rgba(85, 85, 85, 0.5), transparent) 1;
+  border-image: linear-gradient(to right, transparent, var(--border), transparent) 1;
 }
 
-#footer a { color: rgba(119, 119, 119, 1); }
-#footer a:hover { color: rgba(170, 170, 170, 1); }
+#footer a { color: var(--text-2); }
+#footer a:hover { color: var(--text); }
 
 .footer-sep { margin: 0 4px; }
 
 .spacer { height: 16px; }
 
-/* Hub page — game list */
-.game-list {
-  list-style: none;
-  width: 640px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+/* Hub page */
+.hub-links { display: flex; justify-content: center; margin: 4px 0 8px; }
+
+.hub-notice {
+  width: 100%;
+  max-width: 640px;
+  font-size: var(--font-xs);
+  line-height: 1.6;
+  color: var(--text-3);
+  text-align: center;
+  word-break: keep-all;
 }
-
-.game-list li {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  aspect-ratio: 1 / 1;
-  padding: 20px 16px;
-  background-color: rgba(38, 38, 38, 1);
-  background-size: cover;
-  background-position: center;
-  border: 1px solid rgba(68, 68, 68, 1);
-  overflow: hidden;
-  transition: background-color 0.15s;
-}
-
-/* 일러스트 카드: 배경 위 가독성 스크림 (아래로 갈수록 진하게) */
-.game-list li.has-art::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgba(15, 15, 15, 0) 0%, rgba(15, 15, 15, 0.05) 50%, rgba(15, 15, 15, 0.85) 100%);
-  transition: opacity 0.15s;
-}
-
-.game-list li > * { position: relative; z-index: 1; }
-
-.game-list li a {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 20px 16px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.game-list li a:hover { text-decoration: none; }
-
-.game-list li:not(.unavailable):hover { background-color: rgba(51, 51, 51, 1); }
-.game-list li.has-art:not(.unavailable):hover::before { opacity: 0.65; }
-
-.game-list li.unavailable { opacity: 0.45; }
-
-.game-logo { width: 160px; height: 48px; object-fit: contain; }
-
-.game-title { font-size: 1.6em; color: rgba(204, 204, 204, 1); }
-
-.game-sub { font-size: var(--font-sm); color: rgba(255, 255, 255, 1); }
-
-.badge {
-  font-size: var(--font-sm);
-  padding: 2px 8px;
-  border-radius: 2px;
-  white-space: nowrap;
-}
-
-.badge.done { background: rgba(40, 80, 60, 1); color: rgba(120, 200, 150, 1); border: 1px solid rgba(60, 120, 90, 1); }
-.badge.wip  { background: rgba(60, 50, 15, 1); color: rgba(210, 165, 55, 1);  border: 1px solid rgba(90, 72, 22, 1); }
-.badge.todo { background: rgba(50, 50, 50, 1); color: rgba(120, 120, 120, 1); border: 1px solid rgba(70, 70, 70, 1); }
+.hub-notice p + p { margin-top: 4px; }
+.hub-notice a:link,
+.hub-notice a:visited { color: var(--text-2); }
+.hub-notice a:hover { color: var(--text); }
 
 /* Fullscreen */
 #canvas-wrap:fullscreen,
