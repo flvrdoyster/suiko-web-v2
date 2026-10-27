@@ -1087,10 +1087,11 @@ UI를 바탕으로 만들어짐. 같은 사이트 계열(atah.io)에서 서빙�
 - DOM id: `#canvasDiv` vs gensei-pc98 `#canvas-wrap`
 - 기능 적용 범위: 다중 디스크 여부, 버튼 유무 등 리포별 차이
 
-`style.css`의 다음 부분은 gensei-pc98 `style.css`를 기준으로 **똑같이** 유지한다(그쪽을 먼저 고치고
-그대로 옮긴다): `:root` 토큰(글자 크기·색), `body`·`a`·`:focus-visible`·`h1`, `.btn-icon`과
-`a.btn-icon`, `.hint`, `#footer`, `.hub-links`·`.hub-notice`. 색은 그쪽 `docs/NOTES.md`의 색상 토큰
-규칙(역할별 토큰만 쓰고, 같은 역할에 비슷한 값을 따로 두지 않음)을 따른다. 상단바·오버레이·토스트·
+`style.css`의 다음 부분은 gensei-pc98 `emulator/style.css`를 기준으로 **똑같이** 유지한다(그쪽을 먼저
+고치고 그대로 옮긴다. 그쪽 `docs/`는 `tools/deploy-docs.sh`가 `emulator/`에서 복사하는 배포본이라 직접
+고치지 않는다): `:root` 토큰(글자 크기·줄 간격·색), `body`·`a`·`:focus-visible`·`h1`, `.btn-icon`과
+`a.btn-icon`, `.hint`, `#footer`, `.hub-links`·`.hub-notice`. 토큰 규칙은 그쪽 `NOTES.md`를 따른다 — 역할별
+토큰만 쓰고 같은 역할에 비슷한 값을 따로 두지 않으며, `em` 글자 크기 토큰은 맨 안쪽 요소에 건다. 상단바·오버레이·토스트·
 게임패드 등 게임 화면 부분은 아직 토큰으로 옮기지 않았다.
 
 ### 5.3 검색 노출 (SEO)
