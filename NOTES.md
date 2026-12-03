@@ -1177,7 +1177,7 @@ GTM(`GTM-PR4S897C`)의 `dataLayer`로 이벤트를 보내고 GTM이 GA4로 넘�
 - `docs/manifest.webmanifest`: `name`·`short_name` 모두 `환세취호전`, `start_url`·`scope` `./`, `display` standalone, 배경·테마색 `#1a1a1a`(`style.css`의 `--bg`). 연결은 `kr.html`에만 한다. `jp.html`·`demo.html`은 연결하지 않으므로 설치하면 항상 `index.html`→`kr.html`로 시작한다
 - 아이콘은 `docs/icons/`(`icon-192`·`icon-512` any, `icon-maskable-192`·`icon-maskable-512`, `apple-touch-icon` 180). 원본은 32px 도트 `tools/icons/logo.png`(불투명, 원래 투명하던 칸은 `#1a1a1a`)이고, 모든 아이콘이 여백 없이 꽉 차게 정수 배율 최근접 확대한다(any·maskable 192=6배, 512=16배, apple-touch 180=바깥 1px 테두리를 뺀 30px의 6배). 바탕 여백을 두면 iOS 홈 화면에서 검은 틀로 보이고, 원본 맨 윗줄이 어두워 위쪽 틀이 더 두껍게 보여서다. maskable도 꽉 채워도 얼굴이 안전 영역 원 안에 든다. 파비콘(`favicon.ico`)은 그대로 둔다
 - `kr.html` `<head>`에 `theme-color`(`#1a1a1a`) 메타도 둔다
-- 설치 링크: `kr.html`의 안내 문구 아래 `#install-link`("홈 화면에 추가")와 `#install-hint`, 동작은 `docs/install.js`. 패유기의 `install.js`와 같은 조건(홈 화면 앱 실행 중이면 숨김, `beforeinstallprompt`가 오면 표시, iOS는 안내 펼침, 알려진 앱 내 브라우저에서 숨김)이고 링크 줄이 없어 구분자 처리만 뺐다. `.hint`는 모바일에서 숨겨지므로 쓰지 않고 `suiko-overrides.css`에 별도 규칙을 둔다
+- 설치 링크("홈 화면에 추가")는 이 레포에 코드가 없다. manifest를 연결한 `kr.html`에서 공유 `atah.io/footer.js`가 푸터 © 줄 위에 그린다. 표시 조건과 스타일은 ataho 레포 `NOTES.md`의 공유 푸터 항목
 - 서비스 워커(오프라인 실행)는 넣지 않기로 했다. 큰 파일(디스크 이미지 35.8MB, wasm 10.7MB, 사운드폰트 9.4MB)과 외부 스크립트(jQuery·rivets·toastr)가 걸림돌이라 나중에 하려면 별도 설계가 필요하다
 - iOS 홈 화면 앱은 Safari와 저장소가 분리되어, Safari에서 한 세이브(IndexedDB)가 홈 화면 앱에서 보이지 않는다
 - 실기기(Android Chrome 설치 인식, iOS 홈 화면 표시)는 확인하지 못했다

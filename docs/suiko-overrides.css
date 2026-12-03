@@ -94,7 +94,3 @@ canvas { width: 640px; height: 480px; }
   border-radius: 50%;
 }
 
-#install-row, #install-hint { margin: 4px 0 0; text-align: center; font-size: var(--font-sm); line-height: var(--line-height); word-break: keep-all; }
-#install-hint { color: var(--text-2); }
-#install-link:link, #install-link:visited { color: var(--text-2); }
-#install-link:hover { color: var(--text); }
