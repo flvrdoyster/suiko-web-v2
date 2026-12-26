@@ -5,8 +5,9 @@
   var toastEl = $('toast');
   var toastTimer = null;
   var stickyMsg = null;
+  var failed = false;
   function showToast(msg, duration) {
-    if (!toastEl) return;
+    if (!toastEl || failed) return;
     toastEl.textContent = msg;
     toastEl.classList.add('visible');
     clearTimeout(toastTimer);
@@ -23,6 +24,22 @@
     if (msg) showToast(msg, 0); else hideToast();
   }
   window.showToast = showToast;
+
+  var booting = false;
+  var onBootStart = null;
+  var onLoadFail = null;
+  window.SuikoBoot = {
+    bootStarting: function () {
+      booting = true;
+      if (onBootStart) onBootStart();
+    },
+    loadFailed: function () {
+      if (booting || failed) return;
+      if (onLoadFail) onLoadFail();
+      setSticky('게임을 내려받지 못했습니다. 새로고침해 주세요.');
+      failed = true;
+    },
+  };
 
   var overlay = $('overlay');
   var start = $('btn-start');
@@ -84,19 +101,19 @@
     start.addEventListener('click', function () {
       if (start.disabled) return;
       if (window.SuikoMidi && SuikoMidi.open) SuikoMidi.open();
-      myApp.loadRom(true);
       (window.dataLayer = window.dataLayer || []).push({ event: 'emulator_start', game: window.GAME });
       if (window.PlayTime) PlayTime.start();
 
       if (!cover) {
         hideToast();
         overlay.classList.add('hidden');
+        myApp.loadRom(true);
         return;
       }
       start.hidden = true;
       cover.hidden = false;
       startBlink();
-      setSticky('게임을 실행하고 있습니다.');
+      setSticky('게임을 내려받고 있습니다.');
       var revealed = false;
       function reveal() {
         if (revealed) return;
@@ -119,7 +136,15 @@
           watchGameExit();
         }
       }, 250);
-      setTimeout(reveal, 90000);
+      onBootStart = function () {
+        setSticky('게임을 실행하고 있습니다.');
+        setTimeout(reveal, 90000);
+      };
+      onLoadFail = function () {
+        clearInterval(watch);
+        stopBlink();
+      };
+      myApp.loadRom(true);
 
       function watchGameExit() {
         var highStreak = 0;

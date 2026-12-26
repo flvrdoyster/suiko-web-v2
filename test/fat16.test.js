@@ -87,6 +87,31 @@ check(restoredFiles.length === 1 && restoredFiles[0].name.toUpperCase() === file
   'the created entry has the right name');
 check(same(restoredFiles[0].data, files[0].data), 'the created entry has the right content');
 
+const win95 = shipped.slice();
+const ctx = Fat16.openImage(win95);
+const dirOff = ctx.dataOffset + (Fat16.resolveDir(ctx, SAVE_DIR) - 2) * ctx.bytesPerCluster;
+const isFree = (i) => win95[dirOff + i * 32] === 0xe5 || win95[dirOff + i * 32] === 0x00;
+let slot = 0;
+while (!(isFree(slot) && isFree(slot + 1))) slot++;
+check(win95[dirOff + (slot - 1) * 32 + 11] === 0x0f && !isFree(slot - 1), 'the first free pair follows an orphaned long name');
+const lfn = dirOff + slot * 32;
+const short = lfn + 32;
+win95.fill(0, lfn, lfn + 64);
+win95.set(Buffer.from('SAVEDAT3DAT'), short);
+win95[short + 11] = 0x20;
+let sum = 0;
+for (let i = 0; i < 11; i++) sum = (((sum & 1) << 7) + (sum >> 1) + win95[short + i]) & 0xff;
+win95[lfn] = 0x41;
+win95[lfn + 11] = 0x0f;
+win95[lfn + 13] = sum;
+[1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30].forEach((o, i) => {
+  const code = i < 12 ? 'savedat3.dat'.charCodeAt(i) : 0;
+  win95[lfn + o] = code & 0xff;
+});
+const win95Names = Fat16.extractDirFiles(win95, SAVE_DIR).map((f) => f.name);
+check(win95Names.length === 1 && win95Names[0] === 'savedat3.dat',
+  `a long name written after an orphaned one reads back alone (${win95Names.join(', ')})`);
+
 const [exe] = Fat16.extractDirFiles(shipped, 'GENSE').filter((f) => f.name.toUpperCase() === 'HWANSE.EXE');
 const grown = new Uint8Array(exe.data.length + 8192);
 grown.set(exe.data);

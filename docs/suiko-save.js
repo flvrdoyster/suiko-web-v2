@@ -29,6 +29,7 @@
       tx.objectStore(STORE).put(val, key);
       tx.oncomplete = function () { resolve(); };
       tx.onerror = function (e) { reject(e.target.error); };
+      tx.onabort = function () { reject(tx.error); };
     });
   }
 
@@ -51,28 +52,38 @@
     return ensureDB().then(function (d) {
       return idbGet(d, KEY);
     }).then(function (saved) {
-      if (!saved || !saved.length) return;
       var path = imgPath(baseName);
       var img = Module.FS.readFile(path);
+      if (!saved || !saved.length) {
+        lastChecksum = checksum(Fat16.extractDirFiles(img, saveDir()));
+        return;
+      }
       var files = saved.map(function (f) {
         return { name: f.name, data: new Uint8Array(f.data), times: f.times ? new Uint8Array(f.times) : null };
       });
       var res = Fat16.injectDirFiles(img, saveDir(), files);
+      if (res.skipped.length) throw new Error('skipped: ' + res.skipped.join(','));
       Module.FS.writeFile(path, res.image);
       lastChecksum = checksum(Fat16.extractDirFiles(res.image, saveDir()));
-      console.log('[suiko-save] restored', files.length - res.skipped.length, 'save files',
-        res.skipped.length ? '(skipped: ' + res.skipped.join(',') + ')' : '');
+      console.log('[suiko-save] restored', files.length, 'save files');
       if (window.showToast) window.showToast('세이브 데이터를 복원했습니다.');
       track('save_restored');
-    }).catch(function (e) { console.warn('[suiko-save] inject failed', e); });
+    }).catch(function (e) {
+      restoreFailed = true;
+      console.warn('[suiko-save] inject failed', e);
+      if (window.showToast) window.showToast('세이브 데이터를 불러오지 못했습니다. 지금 저장하면 보존되지 않으니 새로고침해 주세요.', 10000);
+    });
   }
 
+  var restoreFailed = false;
+  var saveFailed = false;
   var lastChecksum = null;
   var savedOnce = false;
 
   function track(name) { (window.dataLayer = window.dataLayer || []).push({ event: name, game: window.GAME }); }
 
   function capture(baseName) {
+    if (restoreFailed) return Promise.resolve();
     var files;
     try {
       var img = Module.FS.readFile(imgPath(baseName));
@@ -90,6 +101,7 @@
     });
     return ensureDB().then(function (d) { return idbPut(d, KEY, stored); })
       .then(function () {
+        saveFailed = false;
         console.log('[suiko-save] saved', files.length, 'files');
         if (window.showToast) window.showToast('세이브 데이터가 저장되었습니다.');
         if (files.length && !savedOnce) {
@@ -98,7 +110,13 @@
           if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
         }
       })
-      .catch(function (e) { console.warn('[suiko-save] save failed', e); });
+      .catch(function (e) {
+        console.warn('[suiko-save] save failed', e);
+        db = null;
+        if (lastChecksum === csum) lastChecksum = null;
+        if (!saveFailed && window.showToast) window.showToast('세이브 데이터를 저장하지 못했습니다. 다시 시도합니다.', 5000);
+        saveFailed = true;
+      });
   }
 
   var timer = null;

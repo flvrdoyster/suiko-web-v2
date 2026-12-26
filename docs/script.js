@@ -987,6 +987,7 @@ class SuikoEmulator {
         this.sendDosControls = Module.cwrap('neil_send_dos_controls', null, 
             ['string','string','string','array','number','string','string']); //arrays are always unsigned byte arrays
 
+        if (window.SuikoBoot) window.SuikoBoot.bootStarting();
         if (window.SuikoLang) window.SuikoLang.patchLanguage(this.base_name);
         if (window.SuikoDemo) await window.SuikoDemo.patchDemoMenu(this.base_name);
         if (window.SuikoProbe) await window.SuikoProbe.patch(this.base_name);
@@ -1265,7 +1266,11 @@ class SuikoEmulator {
         var req = new XMLHttpRequest();
         req.open("GET", path);
         req.overrideMimeType("text/plain; charset=x-user-defined");
-        req.onerror = () => console.log(`Error loading ${path}: ${req.statusText}`);
+        const fail = (reason) => {
+            console.error('error loading ' + path, reason);
+            if (window.SuikoBoot) window.SuikoBoot.loadFailed();
+        };
+        req.onerror = () => fail('network error');
         req.responseType = "arraybuffer";
 
         req.onprogress = function (event) {
@@ -1285,35 +1290,27 @@ class SuikoEmulator {
             console.log('request loaded',e,req);
             var arrayBuffer = req.response; // Note: not oReq.responseText
             try{
-                if (req.status==404)
+                if (req.status !== 200)
                 {
-                    console.log('request returned 404');
-
-                    // TODO - this code might not work anymore
-                    if (emulator.rivetsData.loggedIn)
-                    {
-                        emulator.load_file(emulator.rivetsData.settings.DEFAULTIMG);
-                    }
+                    fail('HTTP ' + req.status);
                 }
                 else if (arrayBuffer) {
                     var byteArray = new Uint8Array(arrayBuffer);
                     if (byteArray[0] === 0x1f && byteArray[1] === 0x8b) {
                         const ds = new DecompressionStream('gzip');
                         new Response(new Blob([byteArray]).stream().pipeThrough(ds)).arrayBuffer()
-                            .then(buf => emulator.LoadEmulator(new Uint8Array(buf)));
+                            .then(buf => emulator.LoadEmulator(new Uint8Array(buf)))
+                            .catch(fail);
                     } else {
-                        emulator.LoadEmulator(byteArray);
+                        emulator.LoadEmulator(byteArray).catch(fail);
                     }
                 }
                 else{
-                    this.rivetsData.lblError = 'Error downloading data. Try reloading browser.';
-                    console.log('error downloading')
-                    console.log(req);
+                    fail('empty response');
                 }
             }
             catch(error){
-                console.log(error);
-                toastr.error('Error Loading Save');
+                fail(error);
             }
         };
 

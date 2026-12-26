@@ -96,6 +96,7 @@ function parseDirRegions(ctx, regions) {
       if (first === 0xe5) { longName = ''; longChecksum = null; continue; }
       const attr = img[entryOff + 11];
       if (attr === ATTR_LONG_NAME) {
+        if (first & 0x40) longName = '';
         longName = lfnChars(img, entryOff) + longName;
         longChecksum = img[entryOff + 13];
         continue;
