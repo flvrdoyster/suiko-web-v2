@@ -1068,7 +1068,7 @@ UI(헤더, 불러오기/설정/로그인 버튼, ROM 목록, 드래그앤드롭,
 
 ### 5.1 릴리스 버전
 
-단일 소스는 `docs/version.js`의 `VERSION` 하나뿐 — 사이트 푸터(`.footer-credits`)에 주입되며
+단일 소스는 `docs/version.js`의 `window.SITE_VERSION` 하나뿐 — 공용 `footer.js`가 푸터 맨 아랫줄에 그리며
 `kr.html`/`jp.html`/`demo.html`이 모두 이걸 로드한다. 배포할 때 이 값을 올리고 같은 이름의
 git 태그를 단다.
 `package.json`의 `version`은 웹 도구용이라 릴리스 버전과 무관하니 건드리지 않는다.
