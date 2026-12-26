@@ -218,42 +218,6 @@ class InputController {
         });
     }
 
-    setupMobileControls(touch_element_id)
-    {
-        if (touch_element_id)
-        {
-            // document.getElementById(touch_element_id).addEventListener( 'touchstart', this.touchStart.bind(this), false );
-            // document.getElementById(touch_element_id).addEventListener( 'touchend', this.touchEnd.bind(this), false );
-            // document.getElementById(touch_element_id).addEventListener( 'touchmove', this.touchMove.bind(this), false );
-
-            this.touch_element_id = touch_element_id;
-            this.initNippleJS();
-
-            //needed in conjuction with nippleJS otherwise iOS text selection will activate
-            document.getElementById(touch_element_id).addEventListener( 'touchstart', function(e){e.preventDefault();}, false );
-            document.getElementById(touch_element_id).addEventListener( 'touchend', function(e){e.preventDefault();}, false );
-            document.getElementById(touch_element_id).addEventListener( 'touchmove', function(e){e.preventDefault();}, false );
-
-            document.getElementById('mobileA').addEventListener( 'touchstart', this.mobilePressA.bind(this), false );
-            document.getElementById('mobileB').addEventListener( 'touchstart', this.mobilePressB.bind(this), false );
-            document.getElementById('mobileStart').addEventListener( 'touchstart', this.mobilePressStart.bind(this), false );
-            document.getElementById('mobileSelect').addEventListener( 'touchstart', this.mobilePressSelect.bind(this), false );
-            document.getElementById('mobileA').addEventListener( 'touchend', this.mobileReleaseA.bind(this), false );
-            document.getElementById('mobileB').addEventListener( 'touchend', this.mobileReleaseB.bind(this), false );
-            document.getElementById('mobileStart').addEventListener( 'touchend', this.mobileReleaseStart.bind(this), false );
-            document.getElementById('mobileSelect').addEventListener( 'touchend', this.mobileReleaseSelect.bind(this), false );
-            document.getElementById('mobileA').addEventListener( 'touchmove', function(e){e.preventDefault();}, false );
-            document.getElementById('mobileB').addEventListener( 'touchmove', function(e){e.preventDefault();}, false );
-            document.getElementById('mobileStart').addEventListener( 'touchmove', function(e){e.preventDefault();}, false );
-            document.getElementById('mobileSelect').addEventListener( 'touchmove', function(e){e.preventDefault();}, false );
-
-            //to hide and show loading panel
-            document.getElementById('menuDiv').addEventListener( 'touchstart', this.menuTouch.bind(this), false );
-
-
-        }
-    }
-
     mouseMove(event){
         this.MouseMoved = true;
 
@@ -294,11 +258,6 @@ class InputController {
             return true;
         else
             return false;
-    }
-
-    menuTouch(event){
-        $("#mobileButtons").show();
-        $('#menuDiv').hide();
     }
 
     mobilePressA(event){

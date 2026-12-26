@@ -86,10 +86,6 @@ canvas { width: 640px; height: 480px; }
   .top-bar, .disk-panel { width: min(100vw, calc(100dvh * 4 / 3)); }
 }
 
-#maindiv, #divInstructions {
-  display: none !important;
-}
-
 #virtual-gamepad .gamepad-buttons button.gamepad-btn-round {
   border-radius: 50%;
 }

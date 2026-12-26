@@ -815,19 +815,16 @@ Win11(배율 125%, 호환성 설정 없음)에서 전체 화면 알트탭 복귀
 
 **페이지 (`docs/kr.html`·`jp.html`·`demo.html`)** — 구조·CSS 클래스는 gensei-pc98 에뮬레이터 페이지와
 같게 맞춘다(`style.css`는 그쪽 파일 그대로, 이 사이트 전용 차이는 `suiko-overrides.css`). doswasmx 데모
-UI(헤더, 불러오기/설정/로그인 버튼, ROM 목록, 드래그앤드롭, CPU 바, 모달 등)는 도달 불가라 지웠고,
-`script.js`가 부팅 중 id로 건드리는 몇 요소만 숨긴 컨테이너에 남겼다(rivets가 `#maindiv`·
-`#divInstructions`를 바인딩). Bootstrap/Popper는 데모 UI에서만 쓰였고 전역 CSS 리셋이 푸터를 망쳐서
-뺐고, FileSaver·nipplejs도 도달 불가 코드에서만 쓰여 뺐다. toastr는 엔진이 로딩·오류 경로에서 실제로
-불러서 남겼다. `#canvasDiv`(= gensei-pc98의 `#canvas-wrap`)와 `id="canvas"`는 `script.js`·Emscripten
-글루에 하드코딩된 id라 못 바꾼다. doswasmx는 `#canvasDiv`를 숨겼다가 부팅 뒤 보이는데, 시작 버튼
-오버레이가 그 안에 있어 처음부터 보이게 둔다. doswasmx의 GitHub 링크(`#githubDiv`)는 지웠다(jQuery
-호출은 없는 요소에 무해) — 크레딧은 `footer.js`. `docs/index.html`은 `kr.html`로 리다이렉트
+UI(헤더, 불러오기/설정/로그인 버튼, ROM 목록, 드래그앤드롭, CPU 바, 모달 등)는 도달 불가라 숨긴
+컨테이너까지 모두 지웠다. 엔진은 외부 라이브러리를 쓰지 않는다 — jQuery·rivets·toastr CDN이 막히면
+초기화가 멈춰 시작 버튼이 켜지지 않았기 때문이다. 요소 조작과 파일 읽기는 브라우저 기본 기능(`fetch`),
+엔진 알림은 `window.showToast`를 쓴다. `#canvasDiv`(= gensei-pc98의 `#canvas-wrap`)와 `id="canvas"`는 `script.js`·Emscripten
+글루에 하드코딩된 id라 못 바꾼다. 시작 버튼 오버레이가 `#canvasDiv` 안에 있어 처음부터 보이게 둔다.
+엔진 크레딧은 `footer.js`. `docs/index.html`은 `kr.html`로 리다이렉트
 (메타 리프레시 + `location.replace`, 흰 화면 번쩍임을 막으려고 배경·글자색만 인라인).
 
 **`suiko-overrides.css`** — `style.css`(gensei-pc98 공용) 위에 이 사이트에만 필요한 최소한의 차이.
-- `#canvasDiv`는 `display: inline-block !important`로 고정 — doswasmx가 부팅 때 `.show()`로 인라인
-  `display:block`을 써서 캔버스가 왼쪽으로 붙는다(body의 flex 가운데 정렬이 먹게).
+- `#canvasDiv`는 `display: inline-block !important`로 고정(body의 flex 가운데 정렬이 먹게).
 - 4:3(640×480, gensei-pc98은 16:10). 여기엔 `!important`를 쓰지 않는다 — 아래 모바일 규칙이 이겨야 함.
 - 전체 화면: 위 기본 규칙(`position:relative; margin`)이 작성자 스타일이라 UA의 전체 화면 규칙
   (`position:fixed; inset:0; 100%`)을 이기므로 다시 선언하고, `display:flex`는 기본 규칙의
@@ -840,17 +837,14 @@ UI(헤더, 불러오기/설정/로그인 버튼, ROM 목록, 드래그앤드롭,
   `min()`으로 두 축 모두 제한. 이때 `.top-bar`/`.disk-panel`(`style.css`에서 640px 고정) 폭도 같은
   식으로 맞춰 버튼이 캔버스 가장자리에 붙게. `100vh` 뒤에 `100dvh`를 다시 선언(모바일 주소창이 보일 때
   `vh`는 실제보다 큼; 미지원 브라우저는 `vh` 유지 — iOS Safari 15.4+/Chrome 108+).
-- doswasmx 데모 UI(`#maindiv`, `#divInstructions`)는 rivets 바인딩 때문에 DOM에 남기되 `!important`로
-  숨김.
 - 가상 게임패드의 C 버튼(기술설명, 이 게임 전용)은 원형 — `#virtual-gamepad button`의
   `border-radius`를 이기려고 id 접두사를 붙인다. 나머지 게임패드 스타일은 공용 `style.css`.
 
 **`script.js`(DosWasmX 원본)에서 바꾼 곳**
-- 지운 모달·모바일 요소(`settingsModal`/`importModal`/`loginModal`/`mobileDiv`/`mobileButtons`)에는
-  rivets를 바인딩하지 않는다(null이라 예외).
-- `mobileMode`는 항상 false — doswasmx 자체 터치 UI를 gensei-pc98 가상 게임패드로 바꿔서, 원래
-  분기(`setupMobileMode()`)는 없는 요소에서 예외가 나 `configureEmulator()`의 나머지(`resizeCanvas()`,
-  캔버스 표시)가 통째로 멈춘다.
+- 파일 업로드·드래그앤드롭·가져오기·클라우드 저장(디스크 차이 전송 포함)·자체 터치 UI 코드를 지웠다.
+  `saveHardDriveDiffs()`는 `main.js`가 이름으로 부르므로 미지원 안내만 남겼다. 상태 객체 이름은
+  `rivetsData` 그대로다(rivets와는 무관).
+- `mobileMode`는 항상 false — 터치 조작은 gensei-pc98 가상 게임패드가 맡는다.
 - 캐시된 디스크 목록보다 `DEFAULTIMG`(현재 `final-shared.img`)를 항상 우선.
 - `Module.callMain()` 직전에 `SuikoLang`·`SuikoDemo`·`SuikoProbe`·`SuikoSave`(각각 있을 때만) 호출,
   부팅 뒤 자동 저장 시작 — doswasmx의 디스크 전체 저장을 대체.
@@ -1185,6 +1179,6 @@ GTM(`GTM-PR4S897C`)의 `dataLayer`로 이벤트를 보내고 GTM이 GA4로 넘�
 - `kr.html` `<head>`에 `theme-color`(`#1a1a1a`) 메타도 둔다
 - 설치 링크("홈 화면에 추가")는 이 레포에 코드가 없다. manifest를 연결한 `kr.html`에서 공유 `atah.io/footer.js`가 푸터 © 줄 위에 그린다. 표시 조건과 스타일은 ataho 레포 `NOTES.md`의 공유 푸터 항목
 - 푸터의 글자 크기·줄 높이·색은 `kr.html`·`jp.html`·`demo.html`·`patch.html`이 `style.css`보다 먼저 불러오는 atah.io `design-tokens.css`(`<html data-theme="dark">`)·`footer.css`가 정한다. `style.css`의 `#footer`에는 폭·여백·윗선만 남는다(gensei-pc98과 같음)
-- 서비스 워커(오프라인 실행)는 넣지 않기로 했다. 큰 파일(디스크 이미지 35.8MB, wasm 10.7MB, 사운드폰트 9.4MB)과 외부 스크립트(jQuery·rivets·toastr)가 걸림돌이라 나중에 하려면 별도 설계가 필요하다
+- 서비스 워커(오프라인 실행)는 넣지 않기로 했다. 큰 파일(디스크 이미지 35.8MB, wasm 10.7MB, 사운드폰트 9.4MB)이 걸림돌이라 나중에 하려면 별도 설계가 필요하다
 - iOS 홈 화면 앱은 Safari와 저장소가 분리되어, Safari에서 한 세이브(IndexedDB)가 홈 화면 앱에서 보이지 않는다
 - 실기기(Android Chrome 설치 인식, iOS 홈 화면 표시)는 확인하지 못했다

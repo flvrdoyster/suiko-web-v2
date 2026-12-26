@@ -44,7 +44,6 @@ class SuikoEmulator {
         this.loading = true;
         this.isoName = '';
         this.noCloudSave = true;
-        this.allSaveStates = [];
         this.baseHardDrive = new Uint8Array();
         this.compareCount = 0;
         this.doIntegrityCheck = false;
@@ -73,8 +72,6 @@ class SuikoEmulator {
             '.img',
             '.iso'
         ];
-        document.getElementById('file-upload').addEventListener('change', this.uploadRom.bind(this));
-        document.getElementById('file-import').addEventListener('change', this.importFiles.bind(this));
 
         this.rivetsData = {
             mobileMode: false,
@@ -119,40 +116,9 @@ class SuikoEmulator {
         }
         
 
-        rivets.formatters.ev = function (value, arg) {
-            return eval(value + arg);
-        }
-        rivets.formatters.ev_string = function (value, arg) {
-            let eval_string = "'" + value + "'" + arg;
-            return eval(eval_string);
-        }
-
-        rivets.bind(document.getElementById('maindiv'), { data: this.rivetsData });
-        rivets.bind(document.getElementById('divInstructions'), { data: this.rivetsData });
-        
-
         this.detectBrowser();
-        this.setupDragDropRom();
         this.createDB();
         this.retrieveSettings();
-
-        $('#topPanel').show();
-        $('#errorOuter').show();
-        
-    }
-
-    btnDarkMode(){
-
-        this.rivetsData.darkMode = !this.rivetsData.darkMode;
-        
-        if (this.rivetsData.darkMode)
-        {
-            $("body").addClass("darkMode");
-        }
-        else
-        {
-            $("body").removeClass("darkMode");
-        }
     }
 
     detectBrowser(){
@@ -186,91 +152,6 @@ class SuikoEmulator {
         }
     }
 
-    //DRAG AND DROP ROM
-    setupDragDropRom(){
-        let dropArea = document.getElementById('dropArea');
-
-        dropArea.addEventListener('dragenter', this.preventDefaults, false);
-        dropArea.addEventListener('dragover', this.preventDefaults, false);
-        dropArea.addEventListener('dragleave', this.preventDefaults, false);
-        dropArea.addEventListener('drop', this.preventDefaults, false);
-        
-        dropArea.addEventListener('dragenter', this.dragDropHighlight, false);
-        dropArea.addEventListener('dragover', this.dragDropHighlight, false);
-        dropArea.addEventListener('dragleave', this.dragDropUnHighlight, false);
-        dropArea.addEventListener('drop', this.dragDropUnHighlight, false);
-
-        dropArea.addEventListener('drop', this.handleDrop, false);
-
-    }
-
-    preventDefaults(e){
-        e.preventDefault();
-        e.stopPropagation();
-    }
-
-    dragDropHighlight(e){
-        $('#dropArea').css({"background-color": "lightblue"});
-    }
-
-    dragDropUnHighlight(e){
-        $('#dropArea').css({"background-color": "inherit"});
-    }
-
-    handleDrop(e){
-
-        emulator.checkIfImgMakeNeeded(e.dataTransfer.files);
-
-        emulator.Run();
-        emulator.rivetsData.showProgress = true;
-
-        let dt = e.dataTransfer;
-        let files = dt.files;
-        
-        if (files.length == 1)
-        {
-            emulator.detectSingleFileUpload(files[0].name);
-        }
-        else if (files.length > 1)
-        {
-            emulator.handleMultipleFiles(files, 0);
-            return;
-        }
-
-        var file = files[0];
-        emulator.rom_name = file.name;
-        emulator.extractBaseName();
-
-        console.log(file);
-        var reader = new FileReader();
-        reader.onprogress = function (event) {
-            emulator.handleProgress(event, file);
-        };
-        reader.onload = function (e) {
-            console.log('finished loading');
-            var byteArray = new Uint8Array(this.result);
-            emulator.LoadEmulator(byteArray);
-        }
-        reader.readAsArrayBuffer(file);
-
-    }
-
-    handleProgress(event, file){
-        // console.log('loaded: ' + event.loaded);
-        let loaded = event.loaded;
-        let total = event.total;
-        let percent = (loaded / total)*100;
-
-        loaded = Math.ceil(loaded / 1000000);
-        total = Math.ceil(total / 1000000);
-
-        let formatted = file.name + ' ' + loaded + 'MB / ' + total + 'MB';
-        
-        document.getElementById('myProgress').style.width= percent + '%';
-        document.getElementById('myProgress').innerHTML = formatted;
-    }
-    
-
     configureEmulator(){
 
         let size = localStorage.getItem('doswasmx-height');
@@ -280,20 +161,7 @@ class SuikoEmulator {
             this.canvasHeight = sizeNum;
         }
 
-        if (this.rivetsData.mobileMode)
-        {
-            this.setupMobileMode();
-            $('#githubDiv').hide();
-            $('#errorMobile').show();
-        }
-        else
-        {
-            $('#divInstructions').show();
-        }
-
         this.resizeCanvas();
-
-        $('#canvasDiv').show();
 
         this.rivetsData.inputController.setupMouseMode();
         this.rivetsData.inputController.setupGamePad();
@@ -332,7 +200,7 @@ class SuikoEmulator {
             let newText = 'Mouse Sensitivity ' + percent + '%';
             
             //showToast doesn't work with weird characters
-            toastr.success(newText);
+            window.showToast(newText);
             emulator.showToast(percent + ' percent');
         }
 
@@ -343,7 +211,7 @@ class SuikoEmulator {
             percent = percent.substr(0,percent.indexOf('%'));
 
             //showToast doesn't work with weird characters
-            toastr.success(percent + ' percent');
+            window.showToast(percent + ' percent');
             emulator.showToast(percent + ' percent');
         }
 
@@ -547,192 +415,10 @@ class SuikoEmulator {
             emulator.rivetsData.moduleInitializing = false;
             emulator.rivetsData.message = '';
 
-            $('#githubDiv').show();
             this.loading = false;
 
         }        
     }
-
-    detectSingleFileUpload(fileName) {
-        let fileExtension = fileName.substr(fileName.lastIndexOf('.')).toLocaleLowerCase();
-        if (!this.specialFileHandlers.includes(fileExtension))
-        {
-            emulator.singleFileUpload = true;
-        }
-    }
-
-    checkIfImgMakeNeeded(files)
-    {
-        let hasImgFile = false;
-
-        for(let i = 0; i < files.length; i++)
-        {
-            if (files[i].name.toLocaleLowerCase().endsWith('img'))
-            {
-                hasImgFile = true;
-            }
-        }
-
-        if (!hasImgFile && !emulator.rivetsData.settings.DEFAULTIMG)
-        {
-            emulator.rivetsData.initialInstallation = true;
-        }
-    }
-
-    uploadRom(event) {
-
-        emulator.checkIfImgMakeNeeded(event.currentTarget.files);
-        
-        emulator.Run();
-        emulator.rivetsData.showProgress = true;
-
-        if (event.currentTarget.files.length == 1)
-        {
-            emulator.detectSingleFileUpload(event.currentTarget.files[0].name);
-        }
-        else if (event.currentTarget.files.length > 1)
-        {
-            emulator.handleMultipleFiles(event.currentTarget.files, 0);
-            return;
-        }
-
-        var file = event.currentTarget.files[0];
-        emulator.rom_name = file.name;
-        emulator.extractBaseName();
-
-        console.log(file);
-        var reader = new FileReader();
-        reader.onprogress = function (event) {
-            emulator.handleProgress(event, file);
-        };
-        reader.onload = function (e) {
-            console.log('finished loading');
-            var byteArray = new Uint8Array(this.result);
-            emulator.LoadEmulator(byteArray);
-        }
-        reader.readAsArrayBuffer(file);
-    }
-
-    async parseMultipleFiles()
-    {
-        console.log('parseMultipleFiles', this.multiFiles);
-        this.multiFileMode = true;
-
-        //set some baseline default
-        this.rom_name = 'blank.txt';
-        let firstBytes = new Uint8Array(5);
-        this.extractBaseName();
-
-
-
-        for(let i = 0; i < this.multiFiles.length; i++)
-        {
-            let file = this.multiFiles[i];
-
-            if (file.name.toLocaleLowerCase().endsWith('img'))
-            {
-                //we prioritize the img name as the rom_name
-                //because we want to be sure it uses this as the
-                //hard drive when it gets to the LoadEmulator stage
-                this.rom_name = file.name;
-                this.extractBaseName();
-
-                this.baseHardDrive = file.data;
-                let finalByteArray = await this.loadHardDriveDiffs(file.data);
-                Module.FS.writeFile('/' + this.base_name + '.img',finalByteArray);
-
-                this.img_loaded = true;
-            }
-            else if (
-                file.name.toLocaleLowerCase().endsWith('iso') || 
-                file.name.toLocaleLowerCase().endsWith('.cue'))
-            {
-                Module.FS.writeFile('/' + file.name,file.data);
-                this.isoName = file.name;
-
-                if (file.name.toLocaleLowerCase().endsWith('.cue'))
-                {
-                    this.hasBinCue = true;
-                    this.cueFile = file.name;    
-                }
-
-                //if we didn't find an img then use this as the rom_name
-                if (!this.rom_name)
-                {
-                    this.rom_name = file.name;
-                    this.extractBaseName();
-                }
-            }
-            else
-            {
-                //except bin/cue files
-                if (file.name.toLocaleLowerCase().endsWith('.bin') )
-                {
-                    //will handle these manually
-                    Module.FS.writeFile('/' + file.name,file.data);
-                }
-                else
-                {
-                    //put them in the uploaded folder
-                    Module.FS.writeFile('/uploaded/' + file.name,file.data);
-                }
-                
-            }
-        }
-
-        //FREE THE MEMORY
-        this.multiFiles = null;
-
-        //we want to avoid setting the iso bytes because they were set above
-        this.noIso = true;
-
-        this.LoadEmulator(firstBytes);
-
-    }
-
-    handleMultipleFiles(files, index) {
-
-        var file = files[index];
-        console.log('processing file ' + (index+1) + ' of ' + files.length, file);
-
-        var reader = new FileReader();
-
-        reader.onprogress = function (event) {
-            // console.log('loaded: ' + event.loaded);
-            let loaded = event.loaded;
-            let total = event.total;
-            let percent = (loaded / total)*100;
-
-            loaded = Math.ceil(loaded / 1000000);
-            total = Math.ceil(total / 1000000);
-
-            let formatted = '(' + (index+1) + ' of ' + files.length + ') ' +
-                file.name + ' ' + loaded + 'MB / ' + total + 'MB';
-            
-            document.getElementById('myProgress').style.width= percent + '%';
-            document.getElementById('myProgress').innerHTML = formatted;
-        };
-        reader.onload = function (e) {
-            var byteArray = new Uint8Array(this.result);
-            emulator.multiFiles.push(
-                {
-                    name: file.name,
-                    data: byteArray
-                }
-            )
-            if ( (index+1)<files.length)
-            {
-                emulator.handleMultipleFiles(files, index + 1);
-            }
-            else
-            {
-                emulator.parseMultipleFiles();
-            }
-
-        }
-        reader.readAsArrayBuffer(file);
-    }
-
 
     //awful spaghetti code needs major refactoring!
     async LoadEmulator(byteArray){
@@ -751,8 +437,7 @@ class SuikoEmulator {
                 if (this.rom_name.toLocaleLowerCase().endsWith('.img'))
                 {
                     this.baseHardDrive = byteArray;
-                    let finalByteArray = await this.loadHardDriveDiffs(byteArray);
-                    Module.FS.writeFile('/' + this.base_name + '.img',finalByteArray);
+                    Module.FS.writeFile('/' + this.base_name + '.img',byteArray);
                 }
                 else
                 {
@@ -811,36 +496,25 @@ class SuikoEmulator {
             //this will be the base hard drive for applying diffs
             this.baseHardDrive = byteArray;
 
-            let finalByteArray = await this.loadHardDriveDiffs(byteArray);
-            Module.FS.writeFile('/' + this.base_name + '.img',finalByteArray);
+            Module.FS.writeFile('/' + this.base_name + '.img',byteArray);
 
             this.img_loaded = true;
         }
 
         //write font file
-        let responseText = await $.ajax({
-                url: 'main.ttf',
-                beforeSend: function (xhr) {
-                xhr.overrideMimeType("text/plain; charset=x-user-defined");
-                }
-            });
-        let responseBytes = new Uint8Array(responseText.length);
-        for (let i = 0; i < responseText.length; i++) {
-            responseBytes[i] = responseText.charCodeAt(i) & 0xff;
-        }
-        console.log('main.ttf',responseText.length);
+        let response = await fetch('main.ttf');
+        if (!response.ok) throw new Error('main.ttf HTTP ' + response.status);
+        let responseBytes = new Uint8Array(await response.arrayBuffer());
+        console.log('main.ttf',responseBytes.length);
         Module.FS.writeFile('/res/arial.ttf',responseBytes);
 
 
         //write dosbox.conf
         var rando = Math.floor(Math.random() * Math.floor(100000));
         let file = './dosbox-x-for-web.conf?v=' + rando;
-        responseText = await $.ajax({
-            url: './' + file,
-            beforeSend: function (xhr) {
-                xhr.overrideMimeType("text/plain; charset=x-user-defined");
-            }
-        });
+        response = await fetch(file);
+        if (!response.ok) throw new Error(file + ' HTTP ' + response.status);
+        let responseText = await response.text();
         console.log(file,responseText.length);
 
 
@@ -1000,34 +674,6 @@ class SuikoEmulator {
 
         if (window.SuikoSave) window.SuikoSave.startAutoSave(this.base_name);
         
-    }
-
-    setupMobileMode()
-    {
-        this.canvasWidth = window.outerWidth;
-        
-        $("#btnHideMenu").show();
-        let halfWidth = (window.outerWidth / 2) - 35;
-
-        document.getElementById("menuDiv").style.left = halfWidth + "px";
-        document.getElementById('canvasDiv').classList = [];
-
-        this.rivetsData.inputController.setupMobileControls('divTouchSurface');
-
-        $("#mobileDiv").show();
-        $("#maindiv").hide();
-        $('#canvasDiv').appendTo("#mobileCanvas");
-
-        document.getElementById('maindiv').classList.remove('container');
-
-        //fixes the small gap between canvas and mobile buttons
-        document.getElementById('canvas').style.display = 'block';
-
-        //scroll back to top
-        try {
-            document.body.scrollTop = 0; // For Safari
-            document.documentElement.scrollTop = 0; // For Chrome, Firefox, IE and Opera
-        } catch (error) { }
     }
 
     sanitizeName(name){
@@ -1273,19 +919,6 @@ class SuikoEmulator {
         req.onerror = () => fail('network error');
         req.responseType = "arraybuffer";
 
-        req.onprogress = function (event) {
-            let loaded = event.loaded;
-            let total = event.total;
-            let percent = (loaded / total)*100;
-
-            loaded = Math.ceil(loaded / 1000000);
-            total = Math.ceil(total / 1000000);
-
-            let formatted = loaded + 'MB / ' + total + 'MB';
-            
-            document.getElementById('myProgress').style.width= percent + '%';
-            document.getElementById('myProgress').innerHTML = formatted;
-        };
         req.onload = function (e) {
             console.log('request loaded',e,req);
             var arrayBuffer = req.response; // Note: not oReq.responseText
@@ -1529,11 +1162,11 @@ class SuikoEmulator {
                 //these take a long time so we want to let the user know
                 if (saveType != SaveTypes.Savestate)
                 {
-                    toastr.info('Please Wait...');   
+                    window.showToast('Please Wait...');   
                 }
             };
             addRequest.onerror = function (event) {
-                toastr.error('Error Saving Data');
+                window.showToast('Error Saving Data');
                 console.log('error adding data');
                 console.log(event);
             };
@@ -1542,24 +1175,24 @@ class SuikoEmulator {
                 if (saveType == SaveTypes.Savestate)
                 {
                     emulator.showToast("State Saved")
-                    toastr.info('State Saved');
+                    window.showToast('State Saved');
                 }
                 if (saveType == SaveTypes.Disk)
                 {
                     emulator.showToast("Hard Drive Saved")
-                    toastr.info('Hard Drive Saved');
+                    window.showToast('Hard Drive Saved');
                 }
                 if (saveType == SaveTypes.BaseImage)
                 {
                     emulator.showToast("Base Image Saved")
-                    toastr.info('Base Image Saved');
+                    window.showToast('Base Image Saved');
                     emulator.baseImageSaved = true;
                     emulator.cacheIsoAndBaseImage();
                 }
                 if (saveType == SaveTypes.ISO)
                 {
                     emulator.showToast("ISO Saved")
-                    toastr.info('ISO Saved');
+                    window.showToast('ISO Saved');
                     emulator.isoSaved = true;
                     emulator.cacheIsoAndBaseImage();
 
@@ -1640,11 +1273,11 @@ class SuikoEmulator {
                 }
             };
             rom.onerror = function (event) {
-                toastr.error('error getting rom from store');
+                window.showToast('error getting rom from store');
             }
         }
         request.onerror = function (ev) {
-            toastr.error('error loading from db')
+            window.showToast('error loading from db')
         }
 
     }
@@ -1679,507 +1312,12 @@ class SuikoEmulator {
         console.log('js savestate event');
         let compressed = Module.FS.readFile('/save/1.sav'); //this is a Uint8Array
         
-        if (!emulator.rivetsData.loggedIn)
-        {
-            emulator.saveToDatabase(compressed, SaveTypes.Savestate);
-            return;
-        }
-
-        var saveMessage = "Cloud State Saved";
-        
-        var xhr = new XMLHttpRequest;
-        xhr.open("POST", this.rivetsData.settings.CLOUDSAVEURL + "/SendStaveState?name=" + this.base_name + '.savestate.doswasmx' + 
-            "&password=" + this.rivetsData.password + "&emulator=doswasmx", true);
-        xhr.send(compressed);
-
-        xhr.onreadystatechange = function() {
-            try{
-                if (xhr.readyState === 4) {
-                    let result = xhr.response;
-                    if (result=="\"Success\""){
-                        emulator.noCloudSave = false;
-                        toastr.info(saveMessage);
-                        emulator.showToast(saveMessage);
-                    }else{
-                        toastr.error('Error Saving Cloud Save');
-                    }
-                }
-            }
-            catch(error){
-                console.log(error);
-                toastr.error('Error Loading Cloud Save');
-            }
-            
-        }
-    }
-
-    async loadHardDriveDiffs(byteArray){
-
-        await emulator.getSaveStates();
-
-        let promise = new Promise(function (resolve, reject) {
-
-            let foundCloudDrive = false;
-
-            for(let i = 0; i < emulator.allSaveStates.length; i++)
-            {
-                let element = emulator.allSaveStates[i];
-                if (element.Name==emulator.base_name + ".doswasmx")
-                {
-                    foundCloudDrive = true;
-                    console.log('foundCloudDrive');
-                }
-            }
-
-            // we didnt find a cloud drive
-            if (!foundCloudDrive)
-            {
-                resolve(byteArray);
-                return;
-            }
-
-            toastr.info('Found Diff Drive');
-
-            var oReq = new XMLHttpRequest();
-            oReq.open("GET", emulator.rivetsData.settings.CLOUDSAVEURL + "/LoadStaveState?name=" + emulator.base_name + '.doswasmx' +
-                "&password=" + emulator.rivetsData.password, true);
-            oReq.responseType = "arraybuffer";
-
-            oReq.onload = function (oEvent) {
-                var arrayBuffer = oReq.response; // Note: not oReq.responseText
-                try{
-                    if (arrayBuffer) {
-                        var byteArray = new Uint8Array(arrayBuffer);
-                        emulator.applyHardDriveDiffs(byteArray, resolve);
-                    }
-                    else{
-                        reject();
-                    }
-                }
-                catch(error){
-                    console.log(error);
-                    reject();
-                }
-                
-            };
-
-            oReq.send(null);
-
-        });
-
-        return promise;
-    }
-
-    async applyHardDriveDiffs(byteArrayDiffs, resolve){
-        console.log('applyHardDriveDiffs');
-
-        let pointer = 0;
-
-        byteArrayDiffs = await this.decompressArrayBuffer(byteArrayDiffs.buffer);
-
-        //start with a copy of the hold hard drive
-        let newHardDrive = new Uint8Array(this.baseHardDrive);
-
-        while(pointer < byteArrayDiffs.length)
-        {
-            let index = byteArrayDiffs[pointer] + (byteArrayDiffs[pointer+1]*256)
-		    	 + (byteArrayDiffs[pointer+2]*256*256) + (byteArrayDiffs[pointer+3]*256*256*256);
-            pointer += 4;
-            
-            let length = byteArrayDiffs[pointer] + (byteArrayDiffs[pointer+1]*256)
-		    	 + (byteArrayDiffs[pointer+2]*256*256) + (byteArrayDiffs[pointer+3]*256*256*256);
-            pointer += 4;
-
-            //apply the diffs
-            for (let i = 0; i < length; i++)
-            {
-                newHardDrive[index] = byteArrayDiffs[pointer];
-                pointer++;
-                index++;
-            }
-        }
-
-        resolve(newHardDrive);
+        emulator.saveToDatabase(compressed, SaveTypes.Savestate);
     }
 
     async saveHardDriveDiffs(){
 
-        if (!this.rivetsData.loggedIn || this.rivetsData.initialInstallation)
-        {
-            this.showToast('Save Hard Drive Diffs Not Supported');
-            return;
-        }
-
-        //pause dosbox
-        Module._neil_toggle_pause();
-
-        this.rivetsData.message += 'Calculating Diffs...';
-        await new Promise(resolve => {setTimeout(resolve, 20); });
-
-        let compareHardDrive = new Uint8Array();
-        compareHardDrive = Module.FS.readFile('/' + this.base_name + '.img'); //this is a Uint8Array
-
-        let chunkSize = 10000;
-        let arrayChunks = []; //array of Uint8SubArrays each of size chunk
-        
-        this.diffCount = 0;
-        let progressCounter = 5000000; //we update progress every 5 million
-        for (let i = 0; i < this.baseHardDrive.length; i++) {
-            if (this.baseHardDrive[i] != compareHardDrive[i])
-            {
-                let end = i + chunkSize;
-                if (end >= this.baseHardDrive.length)
-                {
-                    end = this.baseHardDrive.length-1;
-                }
-
-                let subArray = compareHardDrive.subarray(i,end);
-                arrayChunks.push(
-                    {
-                        index: i,
-                        data: subArray
-                    });
-
-                
-                i += chunkSize-1;
-                this.diffCount++;
-
-            }
-
-            if (i > progressCounter)
-            {
-
-                let percent = Math.floor( (i / this.baseHardDrive.length)*100 );
-
-                this.rivetsData.message = "Diffs: " + this.diffCount +
-                ", <b>" + percent + "%</b>";
-
-                await new Promise(resolve => {setTimeout(resolve, 20); });
-
-                progressCounter += 5000000;
-            }
-        }
-
-        
-        this.arrayChunks = arrayChunks;
-        console.log(arrayChunks);
-
-        let finalsize = 0;
-
-        for(let i = 0; i < arrayChunks.length; i++)
-        {
-            //8 bytes for the two ints representing index and length
-            finalsize += 8;
-
-            let chunk = arrayChunks[i];
-            finalsize += chunk.data.length;
-        }
-
-        this.rivetsData.message = "Generating Final Array...";
-        await new Promise(resolve => {setTimeout(resolve, 20); });
-
-
-        let finalArray = new Uint8Array(finalsize);
-        let pointer = 0;
-        for(let i = 0; i < arrayChunks.length; i++)
-        {
-            let chunk = arrayChunks[i];
-            let index = chunk.index;
-
-            // index (little endian)
-            finalArray[pointer] = index & 0xFF;
-            finalArray[pointer+1] = (index >> 8) & 0xFF;
-            finalArray[pointer+2] = (index >> 16) & 0xFF;
-            finalArray[pointer+3] = (index >> 24) & 0xFF;
-
-            pointer += 4;
-
-            let length = chunk.data.length;
-
-            // length (little endian)
-            finalArray[pointer] = length & 0xFF;
-            finalArray[pointer+1] = (length >> 8) & 0xFF;
-            finalArray[pointer+2] = (length >> 16) & 0xFF;
-            finalArray[pointer+3] = (length >> 24) & 0xFF;
-
-            pointer += 4;
-
-            for(let j = 0; j < chunk.data.length; j++)
-            {
-                finalArray[pointer] = chunk.data[j]
-                pointer++;
-            }
-        }
-
-        //compress drive
-        finalArray = await this.compressArrayBuffer(finalArray.buffer);
-
-        console.log('diffSize: ' + finalsize + ' compressedSize: ' + finalArray.length);
-        
-        if (this.doIntegrityCheck)
-        {
-            this.rivetsData.message = 'Doing Integrity Check...';
-        }
-        else
-        {
-            Module._neil_toggle_pause();
-            this.rivetsData.message = 'Sending to server...';
-        }
-
-
-        var saveMessage = "Saved: " + finalArray.length.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        
-        var xhr = new XMLHttpRequest;
-        xhr.open("POST", this.rivetsData.settings.CLOUDSAVEURL + "/SendStaveState?name=" + this.base_name + '.doswasmx' + 
-            "&password=" + this.rivetsData.password + "&emulator=doswasmx", true);
-        xhr.send(finalArray);
-
-        xhr.onreadystatechange = function() {
-            try{
-                if (xhr.readyState === 4) {
-                    let result = xhr.response;
-                    if (result=="\"Success\""){
-                        toastr.info(saveMessage);
-                        emulator.showToast('Diffs Saved');
-                        
-                        if (emulator.doIntegrityCheck)
-                        {
-                            emulator.integrityCheck(compareHardDrive);
-                        }
-                        else
-                        {
-                            emulator.rivetsData.message = '';
-                        }
-
-                    }else{
-                        toastr.error('Error Saving Cloud Save');
-                    }
-                }
-            }
-            catch(error){
-                console.log(error);
-                toastr.error('Error Loading Cloud Save');
-            }
-            
-        }
-
-    }
-
-    async compressArrayBuffer(input) {
-        //create the stream
-        const cs = new CompressionStream("gzip");
-        //create the writer
-        const writer = cs.writable.getWriter();
-        //write the buffer to the writer 
-        writer.write(input);
-        writer.close();
-        //create the output 
-        const output = [];
-        const reader = cs.readable.getReader();
-        let totalSize = 0;
-        //go through each chunk and add it to the output
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          output.push(value);
-          totalSize += value.byteLength;
-        }
-        const concatenated = new Uint8Array(totalSize);
-        let offset = 0;
-        //finally build the compressed array and return it 
-        for (const array of output) {
-          concatenated.set(array, offset);
-          offset += array.byteLength;
-        }
-        console.log('compressed', concatenated);
-
-        return concatenated;
-    }
-
-    async decompressArrayBuffer(input) {
-        //create the stream
-        const ds = new DecompressionStream("gzip");
-        //create the writer
-        const writer = ds.writable.getWriter();
-        //write the buffer to the writer thus decompressing it 
-        writer.write(input);
-        writer.close();
-        //create the output
-        const output = [];
-        //create the reader
-        const reader = ds.readable.getReader();
-        let totalSize = 0;
-        //go through each chunk and add it to the output
-        while (true) {
-         const { value, done } = await reader.read();
-         if (done) break;
-         output.push(value);
-         totalSize += value.byteLength;
-        }
-        const concatenated = new Uint8Array(totalSize);
-        let offset = 0;
-        //finally build the compressed array and return it 
-        for (const array of output) {
-         concatenated.set(array, offset);
-         offset += array.byteLength;
-        }
-
-        return concatenated;
-    }
-
-    importFiles(event){
-        console.log('import files');
-
-        if (!emulator.rivetsData.noCopyImport)
-        {
-            var rando = Math.floor(Math.random() * Math.floor(1000));
-            emulator.importFolderName = 'Imp' + rando;
-            Module.FS.mkdir('/' + emulator.importFolderName);
-        }
-
-        this.isSpecialHandler = false; 
-        this.importedFileNames = [];
-        let files = event.currentTarget.files;
-
-        for(let i = 0; i < files.length; i++)
-        {
-            this.importedFileNames.push(files[i].name);
-            let fileExtension = files[i].name.substr(files[i].name.lastIndexOf('.')).toLocaleLowerCase();
-            if (this.specialFileHandlers.includes(fileExtension))
-            {
-                this.isSpecialHandler = true;
-            }
-        }
-
-        emulator.processImportFiles(files, 0)
-    }
-
-    processImportFiles(files, index){
-        var file = files[index];
-        console.log('processing file ' + (index+1) + ' of ' + files.length, file);
-
-        var reader = new FileReader();
-
-        reader.onprogress = function (event) {
-            let loaded = event.loaded;
-            let total = event.total;
-
-            loaded = Math.ceil(loaded / 1000000);
-            total = Math.ceil(total / 1000000);
-
-            // console.log('loaded: ' + event.loaded);
-            emulator.rivetsData.importStatus = '(' + (index+1) + ' of ' + files.length + ') ' +
-                file.name + ' ' + loaded + 'MB / ' + total + 'MB';
-        };
-        reader.onload = function (e) {
-            var byteArray = new Uint8Array(this.result);
-
-            if (emulator.rivetsData.noCopyImport || emulator.isSpecialHandler || emulator.rivetsData.changeFloppy || emulator.rivetsData.loadFloppy)
-            {
-                Module.FS.writeFile('/' + file.name, byteArray);
-            }
-            else
-            {
-                Module.FS.writeFile('/' + emulator.importFolderName + '/' + file.name, byteArray);
-            }
-
-            if ( (index+1)<files.length)
-            {
-                emulator.processImportFiles(files, index + 1);
-            }
-            else
-            {
-                $('#importModal').modal('hide');
-                if (emulator.rivetsData.noCopyImport)
-                {
-                    Module._neil_exit_to_dos();
-                }
-                else if (emulator.rivetsData.changeFloppy)
-                {
-                    let filename = emulator.importedFileNames[0];
-                    toastr.info('changing floppy ' + filename);
-                    emulator.changeFloppyDisk(filename);
-                }
-                else if (emulator.rivetsData.loadFloppy)
-                {
-                    let filename = emulator.importedFileNames[0];
-                    toastr.info('loading floppy ' + filename);
-                    emulator.loadFloppyDisk(filename);
-                }
-                else if (emulator.rivetsData.changeCD)
-                {
-                    for(let i = 0; i < emulator.importedFileNames.length; i++)
-                    {
-                        let filename = emulator.importedFileNames[i];
-                        if (filename.toLocaleLowerCase().endsWith('.iso') ||
-                        filename.toLocaleLowerCase().endsWith('.cue'))
-                        {
-                            toastr.info('changing to ' + filename);
-                            emulator.changeIso(filename);
-                        }
-                    }
-                }
-                else
-                {
-                    let importCommands = 
-                        "mount e .\n" +
-                        "xcopy e:\\" + emulator.importFolderName +
-                        "\\*.* c:" + emulator.importFolderName  + " /I /E\n" +
-                        "mount -u e\n" +
-                        "boot c:\n";
-
-                    if (emulator.isSpecialHandler)
-                    {
-                        importCommands = '';
-
-                        for(let i = 0; i < emulator.importedFileNames.length; i++)
-                        {
-                            let filename = emulator.importedFileNames[i];
-                            if (filename.toLocaleLowerCase().endsWith('.zip') ||
-                                filename.toLocaleLowerCase().endsWith('.7z'))
-                            {
-                                //long folder names break with xcopy
-                                let importFolder = emulator.sanitizeName(filename);
-
-                                importCommands += 'mount e \"' + filename +
-                                    "\"\nxcopy e:\ c:\\" + importFolder + 
-                                    " /i /e\n" +
-                                    'mount -u e\n';
-                                emulator.winNotFoundCommands = 'cd ' + importFolder + '\n';
-                            }
-                            if (filename.toLocaleLowerCase().endsWith('.iso'))
-                            {
-                                importCommands += 
-                                    'mount -u d\n' + //unmount existing iso if there is one
-                                    'imgmount d \"' + filename + '\"\n'; //mount new iso
-                                emulator.winNotFoundCommands = 'd:\n';
-                            }
-                            if (filename.toLocaleLowerCase().endsWith('.cue'))
-                            {
-                                importCommands += 
-                                    'mount -u d\n' + //unmount existing iso if there is one
-                                    'imgmount d \"' + filename + '\"\n'; //mount new iso
-                                emulator.winNotFoundCommands = 'd:\n';
-                            }
-                            if (filename.toLocaleLowerCase().endsWith('.img'))
-                            {
-                                importCommands += 
-                                    'mount -u c\n' + //unmount existing img if there is one
-                                    'imgmount c \"' + filename + '\"\n'; //mount new iso
-                            }
-                        }
-
-                        importCommands += 
-                            'boot c:\n'; //boot windows
-                    }
-
-                    emulator.updateAutoexecAdditional(importCommands);
-                    Module._neil_exit_to_dos();
-                }
-            }
-
-        }
-        reader.readAsArrayBuffer(file);
+        this.showToast('Save Hard Drive Diffs Not Supported');
     }
 
     exitToDos(){
@@ -2215,112 +1353,6 @@ class SuikoEmulator {
         //reset variables
         this.baseImageSaved = false;
         this.isoSaved = false;
-    }
-
-    async getSaveStates(){
-        if (!this.rivetsData.loggedIn)
-            return;
-
-        let result = await $.get(this.rivetsData.settings.CLOUDSAVEURL + '/GetSaveStates?password=' + this.rivetsData.password);
-        console.log('getSaveStates result: ', result);
-        this.allSaveStates = result;
-        result.forEach(element => {
-            if (element.Name==this.base_name + ".savestate.doswasmx")
-                this.noCloudSave = false;
-        });
-    }
-
-
-    
-    //USE THIS FOR DOING AN INTEGRITY CHECK ON DIFFED HARD DRIVE -
-    async integrityCheck(newHardDriveBytes) {
-
-        let finalByteArray = await this.loadHardDriveDiffs(this.baseHardDrive); //hard drive with applied diffs
-
-        //compare bytes
-
-        this.rivetsData.message += 'Calculating Diffs...';
-        await new Promise(resolve => {setTimeout(resolve, 20); });
-
-        let compareHardDrive = finalByteArray;
-
-        let chunkSize = 10000;
-        let arrayChunks = []; //array of Uint8SubArrays each of size chunk
-        
-        this.diffCount = 0;
-        let progressCounter = 5000000; //we update progress every 5 million
-        for (let i = 0; i < newHardDriveBytes.length; i++) {
-            if (newHardDriveBytes[i] != compareHardDrive[i])
-            {
-                let end = i + chunkSize;
-                if (end >= newHardDriveBytes.length)
-                {
-                    end = newHardDriveBytes.length-1;
-                }
-
-                let subArray = compareHardDrive.subarray(i,end);
-                arrayChunks.push(
-                    {
-                        index: i,
-                        data: subArray
-                    });
-
-                
-                i += chunkSize;
-                this.diffCount++;
-
-            }
-
-            if (i > progressCounter)
-            {
-
-                let percent = Math.floor( (i / newHardDriveBytes.length)*100 );
-
-                this.rivetsData.message = "Diffs: " + this.diffCount +
-                ", <b>" + percent + "%</b>";
-
-                await new Promise(resolve => {setTimeout(resolve, 20); });
-
-                progressCounter += 5000000;
-            }
-        }
-
-        console.log(arrayChunks);
-
-        let finalsize = 0;
-
-        for(let i = 0; i < arrayChunks.length; i++)
-        {
-            //8 bytes for the two ints representing index and length
-            finalsize += 8;
-
-            let chunk = arrayChunks[i];
-            finalsize += chunk.data.length;
-        }
-
-        this.rivetsData.message = "Generating Final Array Size: " + finalsize.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-
-        this.rivetsData.message = "Diffs: " + this.diffCount +
-            " Final Array Size: " + finalsize.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") +
-            " <b>DONE</b>";
-
-        console.log('integrity check results', arrayChunks, this.diffCount);
-        
-        if (arrayChunks.length>0)
-        {
-            toastr.error("Failed integrity check");
-        }
-        else
-        {
-            toastr.success("Passed integrity check");
-        }
-
-        setTimeout(() => {
-            emulator.rivetsData.message = '';
-        }, 2000);
-
-        Module._neil_toggle_pause();
-
     }
 
     togglePause(){
