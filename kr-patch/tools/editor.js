@@ -4,44 +4,39 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
 const TRANS_PATH = path.join(__dirname, '../translation/translation.json');
-const TRANS_REL = 'kr-patch/translation/translation.json';
-const BOOKMARK_PATH = path.join(__dirname, '../translation/bookmark.json');
+const REVIEW_PATH = path.join(__dirname, '../translation/review/suiko.md');
 const BUILD_JS = path.join(__dirname, 'build.js');
 const INJECT_JS = path.join(__dirname, 'inject.js');
+const MAKE_PATCH_JS = path.join(__dirname, 'make-patch.js');
+const PATCH_TEST_JS = path.join(ROOT, 'test/patch.test.js');
+const BUILD_EXE = path.join(ROOT, 'kr-patch/build/HWANSE.EXE');
 const BUILD_IMG = path.join(ROOT, 'kr-patch/build/final-shared.img');
 const DOCS_IMG = path.join(ROOT, 'docs/final-shared.img');
+const PATCH_DATA = path.join(ROOT, 'docs/patch-data.js');
 const HTML_PATH = path.join(__dirname, 'editor.html');
 
 const HWANSE_TEXT = require('./hwanse-text.js');
 const HWANSE_NAMES = require('./hwanse-names.js');
+const F = require('../../src/fat16.js');
 
 const PORT = parseInt(process.argv[2], 10) || 8182;
 
 function loadTranslation() {
   return JSON.parse(fs.readFileSync(TRANS_PATH, 'utf8'));
 }
-function saveTranslation(t) {
-  const tmp = TRANS_PATH + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(t, null, 2));
-  fs.renameSync(tmp, TRANS_PATH);
+function writeAtomic(file, text) {
+  if (fs.readFileSync(file, 'utf8') === text) return;
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, file);
 }
 
-function loadBookmark() {
-  if (!fs.existsSync(BOOKMARK_PATH)) return null;
-  const v = JSON.parse(fs.readFileSync(BOOKMARK_PATH, 'utf8')).offset;
-  return typeof v === 'number' ? v : null;
-}
-function saveBookmark(offset) {
-  fs.writeFileSync(BOOKMARK_PATH, JSON.stringify({ offset }, null, 2));
-}
-
-function requiredLength(section, entry) {
-  return entry.length;
-}
+function trimPad(s) { return s.replace(/　+$/u, ''); }
 
 function encodeFor(section, text) {
   const encode = section === 'labels' ? HWANSE_NAMES.encodeCp949 : HWANSE_TEXT.encodeCp949;
@@ -49,28 +44,166 @@ function encodeFor(section, text) {
 }
 
 function padToFit(section, text, need) {
-  if (section !== 'labels') return text;
   const shortfall = need - encodeFor(section, text).length;
   if (shortfall <= 0 || shortfall % 2 !== 0) return text;
   return text + '　'.repeat(shortfall / 2);
 }
 
-function countChangedFixed() {
-  let headRaw;
-  try {
-    headRaw = execFileSync('git', ['show', `HEAD:${TRANS_REL}`], { cwd: ROOT, encoding: 'utf8' });
-  } catch (e) {
-    return null;
-  }
-  const head = JSON.parse(headRaw);
-  const current = loadTranslation();
-  const counts = {};
+function applyEdits(t, edits) {
+  const results = {};
+  const priorFixed = new Map();
+  const byOffset = {};
   for (const section of ['dialogue', 'labels']) {
-    const headMap = new Map((head[section] || []).map((e) => [e.offset, e.fixed || '']));
-    counts[section] = (current[section] || []).reduce(
-      (n, e) => n + ((e.fixed || '') !== (headMap.get(e.offset) || '') ? 1 : 0), 0);
+    byOffset[section] = new Map(t[section].map((e) => [e.offset, e]));
   }
-  return counts;
+
+  for (const { key, section, offset, fixed } of edits) {
+    const entry = byOffset[section] && byOffset[section].get(offset);
+    if (!entry) {
+      results[key] = { ok: false, error: '항목을 찾을 수 없음' };
+      continue;
+    }
+    const unitChecked = section === 'dialogue' && entry.table != null;
+    let toSave = fixed || '';
+    if (toSave) {
+      try {
+        if (!unitChecked) toSave = padToFit(section, toSave, entry.length);
+        const got = encodeFor(section, toSave).length;
+        if (!unitChecked && got !== entry.length) {
+          results[key] = { ok: false, error: `길이 ${got}/${entry.length}바이트` };
+          continue;
+        }
+      } catch (err) {
+        results[key] = { ok: false, error: String(err.message || err) };
+        continue;
+      }
+      const same = unitChecked ? toSave === entry.text : trimPad(toSave) === trimPad(entry.text);
+      if (same) toSave = '';
+    }
+    if (unitChecked) priorFixed.set(key, entry.fixed);
+    entry.fixed = toSave;
+    results[key] = { ok: true, fixed: toSave };
+  }
+
+  if (priorFixed.size) {
+    const tableLines = t.dialogue.filter((e) => e.table != null).sort((a, b) => a.offset - b.offset);
+    for (const unit of HWANSE_TEXT.tableUnits(tableLines)) {
+      const edited = unit.filter((e) => priorFixed.has(`dialogue:${e.offset}`));
+      if (!edited.length) continue;
+      const need = unit.reduce((s, e) => s + e.length, 0);
+      const got = unit.reduce((s, e) => s + encodeFor('dialogue', e.fixed || e.text).length, 0);
+      if (got === need) continue;
+      for (const e of edited) {
+        const key = `dialogue:${e.offset}`;
+        e.fixed = priorFixed.get(key);
+        results[key] = { ok: false, error: `단위 합계 ${got}/${need}바이트 (${unit.length}줄)` };
+      }
+    }
+  }
+  return results;
+}
+
+const REVIEW_FIELDS = { 현재: 'current', 제안: 'suggestion', 근거: 'basis', 결과: 'result' };
+
+function parseReview(lines) {
+  const items = [];
+  let cur = null;
+  lines.forEach((line, i) => {
+    const head = line.match(/^\*\*`(.+?)`\*\* · (.*?) · `([상중하])`/);
+    if (head) {
+      const keys = [];
+      for (const [, section, offs] of head[1].matchAll(/(dialogue|labels):(\d+(?:·\d+)*)/g)) {
+        for (const o of offs.split('·')) keys.push(`${section}:${o}`);
+      }
+      cur = { loc: head[1], speaker: head[2], grade: head[3], keys: [...new Set(keys)], lastLine: i };
+      items.push(cur);
+      return;
+    }
+    if (line.startsWith('#')) cur = null;
+    const field = line.match(/^- (현재|제안|근거|결과): ?(.*?)[ \t\r]*$/);
+    if (cur && field) {
+      cur[REVIEW_FIELDS[field[1]]] = field[2];
+      cur.lastLine = i;
+      if (field[1] === '결과') cur.resultLine = i;
+    }
+  });
+  return items;
+}
+
+function loadReview() {
+  if (!fs.existsSync(REVIEW_PATH)) return [];
+  return parseReview(fs.readFileSync(REVIEW_PATH, 'utf8').split('\n'))
+    .map(({ lastLine, resultLine, ...item }) => item);
+}
+
+function setReviewSkip({ loc, current, suggestion, skip }) {
+  const changed = { ok: false, message: '검토 문서가 바뀌었습니다 — 페이지를 새로고침하세요' };
+  if (!fs.existsSync(REVIEW_PATH)) return changed;
+  const lines = fs.readFileSync(REVIEW_PATH, 'utf8').split('\n');
+  const found = parseReview(lines).filter((it) =>
+    it.loc === loc && it.current === current && it.suggestion === suggestion);
+  if (found.length > 1) return { ok: false, message: '위치와 문구가 같은 항목이 둘 이상이라 표시하지 못했습니다' };
+  if (!found.length || (found[0].result && found[0].result !== '기각')) return changed;
+  const { result, lastLine, resultLine } = found[0];
+  if (skip && result !== '기각') {
+    const eol = lines[lastLine].endsWith('\r') ? '\r' : '';
+    if (resultLine === undefined) lines.splice(lastLine + 1, 0, '- 결과: 기각' + eol);
+    else lines[resultLine] = '- 결과: 기각' + eol;
+  } else if (!skip && result === '기각') {
+    lines.splice(resultLine, 1);
+  }
+  writeAtomic(REVIEW_PATH, lines.join('\n'));
+  return { ok: true, result: skip ? '기각' : '' };
+}
+
+function runNode(script) {
+  try {
+    return { ok: true, out: execFileSync('node', [script], { encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 }) };
+  } catch (e) {
+    const lines = ((e.stdout || '') + (e.stderr || '')).split('\n').filter(Boolean);
+    return { ok: false, error: lines.find((l) => l.startsWith('FAIL')) || lines.pop() || String(e.message || e) };
+  }
+}
+
+function build() {
+  const r = runNode(BUILD_JS);
+  if (!r.ok) return { ok: false, message: `빌드 실패: ${r.error}` };
+  const m = r.out.match(/applied: (\d+) dialogue entries, (\d+) label entries/);
+  return { ok: true, message: m ? `빌드 완료 — 대사 ${m[1]}건·레이블 ${m[2]}건 반영` : '반영할 항목 없음' };
+}
+
+function buildStale() {
+  if (!fs.existsSync(BUILD_EXE)) return true;
+  return fs.statSync(BUILD_EXE).mtimeMs < fs.statSync(TRANS_PATH).mtimeMs;
+}
+
+function bundle() {
+  if (buildStale()) return { ok: false, message: '빌드를 먼저 실행하세요' };
+  const r = runNode(INJECT_JS);
+  if (!r.ok) return { ok: false, message: `번들 실패: ${r.error}` };
+  const m = r.out.match(/\((\d+) bytes gzip\)/);
+  return { ok: true, message: `번들 완료${m ? ` — ${(m[1] / 1048576).toFixed(1)}MB` : ''}` };
+}
+
+function bundleStale() {
+  if (!fs.existsSync(BUILD_IMG)) return true;
+  const view = F.openImage(new Uint8Array(zlib.gunzipSync(fs.readFileSync(BUILD_IMG))));
+  const entry = F.listDir(view, F.resolveDir(view, 'GENSE')).find((e) => e.shortName.toUpperCase() === 'HWANSE.EXE');
+  return !entry || Buffer.compare(Buffer.from(F.readFileEntry(view, entry)), fs.readFileSync(BUILD_EXE)) !== 0;
+}
+
+function deploy() {
+  if (buildStale()) return { ok: false, message: '빌드를 먼저 실행하세요' };
+  if (bundleStale()) return { ok: false, message: '번들을 먼저 실행하세요' };
+  const prior = fs.readFileSync(PATCH_DATA);
+  for (const [script, label] of [[MAKE_PATCH_JS, '패치 데이터 생성'], [PATCH_TEST_JS, '패치 검사']]) {
+    const r = runNode(script);
+    if (r.ok) continue;
+    fs.writeFileSync(PATCH_DATA, prior);
+    return { ok: false, message: `${label} 실패: ${r.error}` };
+  }
+  fs.copyFileSync(BUILD_IMG, DOCS_IMG);
+  return { ok: true, message: '배포 준비 완료 — docs/ 갱신, 커밋은 따로' };
 }
 
 function send(res, status, body, contentType) {
@@ -81,188 +214,53 @@ function send(res, status, body, contentType) {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', (c) => (data += c));
-    req.on('end', () => resolve(data));
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }
 
-const server = http.createServer(async (req, res) => {
+const ACTIONS = { '/api/build': build, '/api/bundle': bundle, '/api/deploy': deploy };
+
+async function handle(req, res) {
   try {
-    const url = new URL(req.url, `http://localhost:${PORT}`);
+    const { pathname } = new URL(req.url, `http://localhost:${PORT}`);
 
-    if (req.method === 'GET' && url.pathname === '/') {
-      return send(res, 200, fs.readFileSync(HTML_PATH), 'text/html; charset=utf-8');
+    if (req.method === 'GET') {
+      if (pathname === '/') return send(res, 200, fs.readFileSync(HTML_PATH), 'text/html; charset=utf-8');
+      if (pathname === '/api/translation') return send(res, 200, loadTranslation());
+      if (pathname === '/api/review') return send(res, 200, { items: loadReview() });
     }
 
-    if (req.method === 'GET' && url.pathname === '/api/translation') {
-      return send(res, 200, loadTranslation());
-    }
-
-    if (req.method === 'GET' && url.pathname === '/api/bookmark') {
-      return send(res, 200, { offset: loadBookmark() });
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/save') {
-      const body = JSON.parse(await readBody(req));
-      const edits = Array.isArray(body.edits) ? body.edits : [];
-      const t = loadTranslation();
-      const results = {};
-      let anyApplied = false;
-      const priorFixed = new Map();
-
-      for (const edit of edits) {
-        const { key, section, offset } = edit;
-        if (!['dialogue', 'labels'].includes(section)) {
-          results[key] = { ok: false, error: 'bad section' };
-          continue;
-        }
-        const entry = (t[section] || []).find((e) => e.offset === offset);
-        if (!entry) {
-          results[key] = { ok: false, error: 'entry not found' };
-          continue;
-        }
-        let toSave = edit.fixed || '';
-        const unitChecked = section === 'dialogue' && entry.table != null;
-        if (toSave) {
-          const need = requiredLength(section, entry);
-          let got;
-          try {
-            toSave = padToFit(section, toSave, need);
-            got = encodeFor(section, toSave).length;
-          } catch (err) {
-            results[key] = { ok: false, error: String(err.message || err) };
-            continue;
-          }
-          if (!unitChecked && got !== need) {
-            results[key] = { ok: false, error: `byte ${got}/${need}`, need, got };
-            continue;
-          }
-        }
-        if (unitChecked) priorFixed.set(key, entry.fixed || '');
-        entry.fixed = toSave;
-        results[key] = { ok: true, fixed: toSave, unit: unitChecked || undefined };
-        anyApplied = true;
+    if (req.method === 'POST') {
+      if (pathname === '/api/save') {
+        const { edits } = JSON.parse(await readBody(req));
+        const t = loadTranslation();
+        const results = applyEdits(t, edits);
+        if (Object.values(results).some((r) => r.ok)) writeAtomic(TRANS_PATH, JSON.stringify(t, null, 2));
+        return send(res, 200, { results });
       }
-
-      const touchedUnits = new Map();
-      const dialogueSorted = (t.dialogue || []).slice().sort((a, b) => a.offset - b.offset);
-      const editedOffsets = new Set(edits
-        .filter((x) => x.section === 'dialogue' && results[x.key] && results[x.key].unit)
-        .map((x) => x.offset));
-      if (editedOffsets.size) {
-        for (const unit of HWANSE_TEXT.tableUnits(dialogueSorted.filter((e) => e.table != null))) {
-          const keys = unit.filter((e) => editedOffsets.has(e.offset))
-            .map((e) => `dialogue:${e.offset}`);
-          if (keys.length) touchedUnits.set(unit[0].offset, { lines: unit, keys });
-        }
-      }
-      for (const [unitOffset, { lines, keys }] of touchedUnits) {
-        const need = lines.reduce((s, e) => s + e.length, 0);
-        let got = 0;
-        try {
-          for (const e of lines) got += encodeFor('dialogue', e.fixed || e.text).length;
-        } catch (err) { got = -1; }
-        if (got === need) continue;
-        const reason = `단위 합계 byte ${got}/${need}`;
-        for (const k of keys) {
-          const off = parseInt(k.slice(k.indexOf(':') + 1), 10);
-          const e = dialogueSorted.find((x) => x.offset === off);
-          if (e) e.fixed = priorFixed.has(k) ? priorFixed.get(k) : '';
-          results[k] = { ok: false, error: `${reason} (@${unitOffset}, ${lines.length}줄)`, need, got };
-        }
-      }
-      anyApplied = Object.values(results).some((r) => r.ok);
-
-      if (anyApplied) saveTranslation(t);
-      return send(res, 200, { results });
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/bookmark') {
-      const body = JSON.parse(await readBody(req));
-      if (typeof body.offset !== 'number') return send(res, 400, { error: 'offset required' });
-      saveBookmark(body.offset);
-      return send(res, 200, { ok: true, offset: body.offset });
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/confirm') {
-      const body = JSON.parse(await readBody(req));
-      const { section, offset, confirmed } = body;
-      if (!['dialogue', 'labels'].includes(section)) {
-        return send(res, 400, { error: 'bad section' });
-      }
-      const t = loadTranslation();
-      const entry = (t[section] || []).find((e) => e.offset === offset);
-      if (!entry) return send(res, 404, { error: 'entry not found' });
-      entry.confirmed = !!confirmed;
-      saveTranslation(t);
-      return send(res, 200, { ok: true, confirmed: entry.confirmed });
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/build-inject') {
-      let buildOut;
-      try {
-        buildOut = execFileSync('node', [BUILD_JS], { encoding: 'utf8', timeout: 60000 });
-      } catch (e) {
-        const out = ((e.stdout || '') + (e.stderr || '')).trim();
-        const last = out.split('\n').filter(Boolean).pop() || String(e.message || e);
-        return send(res, 200, { ok: false, message: `빌드 실패: ${last}` });
-      }
-      const m = buildOut.match(/applied: (\d+) dialogue entries, (\d+) label entries/);
-      const buildMsg = m
-        ? `대사 ${m[1]}건·라벨 ${m[2]}건 반영`
-        : buildOut.includes('nothing to do') ? '반영할 항목 없음' : '빌드 완료';
-
-      let injectOut;
-      try {
-        injectOut = execFileSync('node', [INJECT_JS], { encoding: 'utf8', timeout: 60000 });
-      } catch (e) {
-        const out = ((e.stdout || '') + (e.stderr || '')).trim();
-        const last = out.split('\n').filter(Boolean).pop() || String(e.message || e);
-        return send(res, 200, { ok: false, message: `빌드는 완료(${buildMsg}), 삽입 실패: ${last}` });
-      }
-      const sizeMatch = injectOut.match(/wrote .*\(([\d,]+) bytes gzip\)/);
-      const injectMsg = sizeMatch
-        ? `삽입 완료 (kr-patch/build/final-shared.img, ${sizeMatch[1]} bytes gzip)`
-        : '삽입 완료';
-
-      return send(res, 200, { ok: true, message: `${buildMsg} · ${injectMsg}` });
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/deploy') {
-      if (!fs.existsSync(BUILD_IMG)) {
-        return send(res, 200, { ok: false, message: '빌드 및 삽입을 먼저 실행하세요 (kr-patch/build/final-shared.img 없음)' });
-      }
-      const counts = countChangedFixed();
-      fs.copyFileSync(BUILD_IMG, DOCS_IMG);
-
-      try {
-        execFileSync('git', ['add', 'docs/final-shared.img', TRANS_REL], { cwd: ROOT });
-        const staged = execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: ROOT, encoding: 'utf8' }).trim();
-        if (!staged) {
-          return send(res, 200, { ok: false, message: '변경 사항 없음 — 커밋할 게 없습니다' });
-        }
-        const body = counts
-          ? `대사 ${counts.dialogue}건·라벨 ${counts.labels}건 수정`
-          : '';
-        const commitArgs = ['commit', '-m', '번역 추가 수정'];
-        if (body) commitArgs.push('-m', body);
-        execFileSync('git', commitArgs, { cwd: ROOT, encoding: 'utf8' });
-        const hash = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
-        return send(res, 200, { ok: true, message: `배포 완료 — 커밋 ${hash}${body ? ' (' + body + ')' : ''}` });
-      } catch (e) {
-        const out = ((e.stdout || '') + (e.stderr || '')).trim();
-        return send(res, 200, { ok: false, message: `커밋 실패: ${out || e.message}` });
-      }
+      if (pathname === '/api/review-skip') return send(res, 200, setReviewSkip(JSON.parse(await readBody(req))));
+      if (ACTIONS[pathname]) return send(res, 200, ACTIONS[pathname]());
     }
 
     send(res, 404, { error: 'not found' });
   } catch (e) {
     send(res, 500, { error: String(e && e.stack || e) });
   }
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`kr-patch editor: http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  const server = http.createServer(handle);
+  server.on('error', (e) => {
+    if (e.code !== 'EADDRINUSE') throw e;
+    console.error(`포트 ${PORT}이 사용 중입니다. 다른 번호를 주세요: node kr-patch/tools/editor.js ${PORT + 1}`);
+    process.exit(1);
+  });
+  server.listen(PORT, () => {
+    console.log(`kr-patch editor: http://localhost:${PORT}`);
+  });
+}
+
+module.exports = { handle };

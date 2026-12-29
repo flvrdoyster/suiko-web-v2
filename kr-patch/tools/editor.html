@@ -1,1316 +1,792 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<title>환세취호전 KR 패치 에디터</title>
+<meta charset="utf-8">
+<title>환세취호전 번역 에디터</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Malgun Gothic', -apple-system, sans-serif; background: #1e1e1e; color: #d4d4d4; font-size: 14px; padding: 0 16px 40px; transition: padding-right .2s; }
-  body.ctx-open { padding-right: 376px; }
-
-  .topbar { position: sticky; top: 0; z-index: 10; background: #181818; padding: 10px 0 8px; border-bottom: 1px solid #333; }
-  .topbar-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-  h1 { font-size: 15px; font-weight: 600; color: #bbb; }
-  .topbar-actions { display: flex; align-items: center; gap: 8px; }
-  .stats { font-size: 12px; color: #666; display: inline-flex; align-items: center; }
-  .save-btn { background: #2e2e2e; color: #ccc; border: 1px solid #4a4a4a; height: 28px; padding: 0 14px; border-radius: 4px; cursor: pointer; font-size: 12px; font-family: inherit; }
-  .save-btn:hover:not(:disabled) { background: #3a3a3a; color: #fff; }
-  .save-btn:disabled { background: #1e1e1e; color: #444; border-color: #2a2a2a; cursor: default; }
-  .ghost-btn { background: transparent; color: #999; border: 1px solid #3a3a3a; height: 28px; padding: 0 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-family: inherit; transition: background .1s, transform .05s; }
-  .ghost-btn:hover { background: #2a2a2a; color: #ddd; border-color: #555; }
-  .ghost-btn:active { transform: scale(.95); }
-
-  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .tabs { display: flex; gap: 4px; }
-  .tabs button { padding: 5px 12px; background: #252525; border: 1px solid #3a3a3a; color: #aaa; cursor: pointer; border-radius: 4px; font-size: 12px; font-family: inherit; transition: background .1s, transform .05s; }
-  .tabs button:hover { background: #2e2e2e; }
-  .tabs button:active { transform: scale(.95); }
-  .tabs button.active { background: #1e3a5c; color: #7ec4f8; border-color: #3a6a9c; font-weight: 600; }
-  .toolbar input[type="text"] { background: #252525; color: #ccc; border: 1px solid #3a3a3a; height: 28px; padding: 0 8px; border-radius: 4px; font-size: 12px; font-family: inherit; }
-  .toolbar select { background: #252525; color: #ccc; border: 1px solid #3a3a3a; height: 28px; padding: 0 6px; border-radius: 4px; font-size: 12px; font-family: inherit; }
-  #searchBox { width: 280px; }
-  .toolbar label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #888; cursor: pointer; user-select: none; white-space: nowrap; }
-  .toolbar label input[type="checkbox"] { accent-color: #999; width: 12px; height: 12px; }
-  .unrev-nav { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
-  .unrev-nav button { background: #252525; border: 1px solid #3a3a3a; border-radius: 4px; height: 26px; padding: 0 8px; cursor: pointer; font-size: 12px; color: #999; font-family: inherit; }
-  .unrev-nav button:hover { background: #2e2e2e; color: #ccc; }
-  .unrev-nav .unrev-count { color: #c04040; font-weight: 600; }
-  .fail-nav { background: #3a1414; border: 1px solid #6a2020; border-radius: 4px; padding: 0 6px 0 10px; }
-  .fail-nav .fail-count { color: #ff8080; font-weight: 600; }
-  .fail-nav button { background: #4a1a1a; border-color: #6a2020; color: #e0a0a0; }
-  .fail-nav button:hover { background: #5a2020; color: #fff; }
-
-  .fill-bar { background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 4px; padding: 7px 12px; margin-top: 10px; display: flex; gap: 8px; align-items: center; font-size: 13px; }
-  .fill-bar input { flex: 1; background: #252525; border: 1px solid #3a3a3a; color: #d4d4d4; padding: 4px 8px; border-radius: 4px; font-size: 13px; font-family: inherit; }
-  .fill-bar input:focus { outline: none; border-color: #555; }
-  .fill-bar button { background: #2a2a2a; color: #bbb; border: 1px solid #3a3a3a; padding: 4px 12px; border-radius: 4px; font-size: 13px; cursor: pointer; font-weight: 600; white-space: nowrap; }
-  .fill-bar button:hover { background: #333; color: #ddd; }
-  .fill-bar .fill-info { color: #666; white-space: nowrap; }
-
-  #bulkBar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1a1a1a; border: 1px solid #3a3a3a; border-radius: 20px; padding: 6px 8px 6px 14px; display: flex; gap: 8px; align-items: center; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.5); z-index: 60; }
-  #bulkBar .fill-info { color: #999; white-space: nowrap; }
-  #bulkBar button { background: #2a2a2a; color: #bbb; border: 1px solid #3a3a3a; padding: 4px 10px; border-radius: 14px; font-size: 12px; cursor: pointer; white-space: nowrap; }
-  #bulkBar button:hover { background: #333; color: #ddd; }
-
-  table { width: 960px; border-collapse: collapse; font-size: 13px; table-layout: fixed; margin-top: 10px; }
-  th { background: #1a1a1a; padding: 6px 8px; text-align: left; border-bottom: 1px solid #333; font-weight: 600; color: #666; font-size: 11px; position: sticky; top: var(--topbar-h, 84px); z-index: 5; white-space: nowrap; }
-  td { padding: 5px 8px; border-bottom: 1px solid #252525; vertical-align: top; }
-  tr:hover { background: #232323; }
-  tr.unrev-focus { outline: 2px solid #c04040; outline-offset: -2px; }
-  tr.save-failed { background: #2a1212 !important; box-shadow: inset 3px 0 0 #c04040; }
-  tr.row-selected { background: #1a2840 !important; }
-  tr.range-start { background: #252000 !important; }
-  .off { width: 84px; color: #555; font-family: monospace; font-size: 11px; cursor: pointer; }
-  .off-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-  .bookmark-btn { background: none; border: none; color: #444; cursor: pointer; font-size: 11px; padding: 0; line-height: 1; filter: grayscale(1); opacity: .5; }
-  .bookmark-btn:hover { opacity: .85; }
-  .bookmark-btn.active { filter: none; opacity: 1; }
-  .orig { width: 380px; color: #999; white-space: pre-wrap; word-break: break-all; cursor: pointer; }
-  .orig:hover { background: #1e2433; }
-  .orig.copied { background: #1a3322; transition: background .1s; }
-  .jp-text { color: #6a8fae; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin-top: 6px; cursor: pointer; }
-  .jp-text.copied { background: #1a3322; transition: background .1s; }
-  .row-note { font-size: 11px; white-space: pre-wrap; word-break: break-all; margin-top: 6px; }
-  .row-note.note-dup { color: #5ec9b0; }
-  .row-note.note-dup b { color: #7fe0c8; }
-  .row-note.note-filter { color: #b98cc4; }
-  .row-note.note-filter b { color: #d1a5dc; }
-  .row-note.note-dup-alt { color: #4a8a7c; margin-top: 2px; }
-  .row-note.note-dup-alt b { color: #5ea593; }
-  .fixed-cell { width: 412px; }
-  .fixed-inner { display: flex; align-items: flex-start; gap: 6px; }
-  .kr-input { flex: 1; min-width: 0; background: #252525; color: #d4d4d4; border: 1px solid #3a3a3a; padding: 4px 7px; border-radius: 4px; font-size: 13px; font-family: inherit; resize: vertical; overflow-y: auto; line-height: 1.5; }
-  .kr-input:focus { border-color: #666; outline: none; }
-  .kr-input.modified { border-color: #b87820; background: #1e1600; }
-  .kr-input.saved { border-color: #2a8040; }
-  .kr-input.invalid { border-color: #c04040; background: #1e0d0d; }
-  .kr-input.warn:not(.invalid) { border-color: #4a90c4; background: #0d1620; }
-  .kr-display { flex: 1; min-width: 0; background: #252525; color: #d4d4d4; border: 1px solid #3a3a3a; padding: 4px 7px; border-radius: 4px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; cursor: text; min-height: 26px; }
-  .kr-display.placeholder { color: #555; }
-  .kr-display.modified { border-color: #b87820; background: #1e1600; }
-  .kr-display.saved { border-color: #2a8040; }
-  .kr-display.invalid { border-color: #c04040; background: #1e0d0d; }
-  .kr-display.warn:not(.invalid) { border-color: #4a90c4; background: #0d1620; }
-  .confirm-btn { flex: none; background: #252525; color: #777; border: 1px solid #3a3a3a; height: 26px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 11px; font-family: inherit; white-space: nowrap; }
-  .confirm-btn:hover { background: #2e2e2e; color: #aaa; }
-  tr.confirmed .kr-input { background: #152015; border-color: #2a452a; }
-  tr.confirmed .kr-input::placeholder { color: #4a7a4a; }
-  tr.confirmed .kr-display { background: #152015; border-color: #2a452a; }
-  tr.confirmed .kr-display.placeholder { color: #4a7a4a; }
-  tr.confirmed .confirm-btn { background: #1a3d1a; color: #7dc87d; border-color: #2d5c2d; }
-  tr.confirmed .confirm-btn:hover { background: #234d23; }
-  .len { width: 84px; text-align: center; color: #555; font-size: 12px; white-space: nowrap; }
-  .len.ok { color: #408040; }
-  .len.warn { color: #5ea8d4; }
-  .len.bad { color: #c04040; font-weight: bold; }
-  .len.empty { color: #3a3a3a; }
-  tr.jump-focus { outline: 2px solid #7ec4f8; outline-offset: -2px; }
-
-  #contextPanel { position: fixed; right: 0; top: 0; bottom: 0; width: 360px; background: #202020; border-left: 1px solid #3a3a3a; padding: 12px; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .2s; z-index: 50; box-shadow: -4px 0 20px rgba(0,0,0,.4); }
-  #contextPanel.open { transform: translateX(0); }
-  .ctx-header { display: flex; align-items: center; justify-content: space-between; flex: none; margin-bottom: 10px; }
-  #contextPanel h3 { font-size: 13px; color: #ccc; }
-  #ctxClose { background: none; border: none; color: #888; font-size: 16px; cursor: pointer; }
-  #ctxRows { flex: 1; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
-  #ctxRows::-webkit-scrollbar { display: none; }
-  .ctx-row { padding: 8px; border-radius: 4px; margin-bottom: 6px; font-size: 12px; }
-  .ctx-row .ctx-off { color: #556; font-size: 10px; margin-bottom: 3px; }
-  .ctx-row .ctx-kr { color: #999; white-space: pre-wrap; word-break: break-all; }
-  .ctx-row .ctx-fixed { color: #d4a017; white-space: pre-wrap; word-break: break-all; margin-top: 2px; }
-  .ctx-row .ctx-jp { color: #6a8fae; white-space: pre-wrap; word-break: break-all; margin-top: 2px; }
-  .ctx-row.current { background: #2a2a2a; border: 1px solid #4a4a4a; }
-  .ctx-row.current .ctx-kr { color: #d4d4d4; }
-
-  .toast { position: fixed; bottom: 24px; right: 24px; background: #2a2a2a; color: #d4d4d4; border: 1px solid #3a3a3a; padding: 9px 16px; border-radius: 4px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; box-shadow: 0 4px 16px rgba(0,0,0,.5); z-index: 100; }
-  .toast.show { opacity: 1; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Malgun Gothic', -apple-system, sans-serif; background: #1e1e1e; color: #d4d4d4; padding: 16px; padding-top: 0; font-size: 14px; width: 800px; }
+.topbar { position: sticky; top: 0; z-index: 10; background: #181818; padding: 10px 0 8px; border-bottom: 1px solid #333; }
+h1 { font-size: 15px; font-weight: 600; color: #bbb; }
+.topbar-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+.toolbar-search { margin-top: 4px; }
+.toolbar select, .toolbar input[type="text"] { background: #252525; color: #ccc; border: 1px solid #3a3a3a; height: 28px; padding: 0 8px; border-radius: 4px; font-size: 12px; font-family: inherit; }
+.toolbar select:focus, .toolbar input:focus { outline: none; border-color: #555; }
+.toolbar label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #888; cursor: pointer; user-select: none; white-space: nowrap; }
+.toolbar label input[type="checkbox"] { accent-color: #999; width: 12px; height: 12px; }
+#filterType { width: 128px; }
+.stats { font-size: 12px; color: #666; }
+table { width: 768px; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+th { background: #1a1a1a; padding: 6px 8px; text-align: left; border-bottom: 1px solid #333; font-weight: 600; color: #666; font-size: 11px; position: sticky; top: var(--topbar-h, 72px); z-index: 5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td { padding: 5px 8px; border-bottom: 1px solid #252525; vertical-align: top; overflow: hidden; }
+tr:hover { background: #232323; }
+.type span { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.type-dialog span { background: #1e3a5c; color: #7ec4f8; }
+.type-monolog span { background: #2a2450; color: #a5a0f0; }
+.type-menu span { background: #332800; color: #d4b060; }
+td.off { font-size: 11px; }
+.len { width: 56px; text-align: center; color: #555; }
+td.len { font-size: 12px; }
+.len.ok { color: #408040; }
+.len.empty { color: #3a3a3a; }
+.save-btn { background: #2e2e2e; color: #ccc; border: 1px solid #4a4a4a; height: 28px; width: 56px; border-radius: 4px; cursor: pointer; font-size: 12px; font-family: inherit; }
+.save-btn:hover { background: #3a3a3a; color: #fff; }
+.save-btn:disabled { background: #1e1e1e; color: #444; border-color: #2a2a2a; cursor: default; }
+.build-btn { background: transparent; color: #999; border: 1px solid #3a3a3a; height: 28px; border-radius: 4px; cursor: pointer; font-size: 12px; font-family: inherit; }
+#buildBtn { width: 56px; }
+#deployBtn { width: 56px; }
+#jumpEditBtn { width: 32px; padding: 0; font-size: 14px; }
+.toast { position: fixed; bottom: 24px; right: 24px; background: #2a2a2a; color: #d4d4d4; border: 1px solid #3a3a3a; padding: 9px 16px; border-radius: 4px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 340px; z-index: 300; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+.toast.show { opacity: 1; }
+tr.row-selected { background: #1a2840 !important; }
+tr.range-start { background: #252000 !important; }
+#tbody tr { cursor: pointer; }
+#tbody tr td.kr-cell { cursor: default; }
+.bulk-bar { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #252525; color: #d4d4d4; border: 1px solid #3a3a3a; padding: 9px 16px; border-radius: 6px; display: flex; gap: 10px; align-items: center; font-size: 13px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); z-index: 200; white-space: nowrap; }
+.bulk-cancel { background: #2a2a2a; color: #999; border: 1px solid #3a3a3a; padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.bulk-cancel:hover { background: #333; color: #ccc; }
+.fill-bar { background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 4px; padding: 7px 12px; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.fill-bar input { flex: 1; background: #252525; border: 1px solid #3a3a3a; color: #d4d4d4; padding: 4px 8px; border-radius: 4px; font-size: 13px; font-family: inherit; }
+.fill-bar input:focus { outline: none; border-color: #555; }
+.fill-bar button { background: #2a2a2a; color: #bbb; border: 1px solid #3a3a3a; padding: 4px 12px; border-radius: 4px; font-size: 13px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.fill-bar button:hover { background: #333; color: #ddd; }
+.fill-bar .fill-info { color: #666; white-space: nowrap; }
+.over-nav { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
+.over-nav button:hover { background: #2e2e2e; color: #ccc; }
+#reviewBtn { margin-left: auto; width: 56px; padding: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+#reviewBtn.active { background: #2a2a2a; color: #ddd; border-color: #555; }
+#reviewBadge:not(:empty) { color: #4a90c0; font-size: 11px; }
+tr.review-focus { outline: 2px solid #4a90c0; outline-offset: -2px; }
+.review-panel { position: fixed; top: 0; left: 832px; right: 16px; max-width: 560px; height: 100vh; background: #1b1b1b; border-left: 1px solid #333; border-right: 1px solid #333; z-index: 150; display: none; flex-direction: column; font-size: 12px; }
+@media (max-width: 1207px) {
+  .review-panel { left: auto; right: 0; width: 360px; top: var(--rv-top, 0px); height: calc(100vh - var(--rv-top, 0px)); border-right: 0; box-shadow: -8px 0 16px rgba(0,0,0,0.4); }
+}
+.review-panel.open { display: flex; }
+.rv-top { background: #181818; border-bottom: 1px solid #333; padding: 10px 12px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rv-top h2 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; color: #ccc; }
+.rv-top .rv-count { color: #666; font-weight: 400; margin-left: 4px; }
+.rv-top label { display: inline-flex; align-items: center; gap: 4px; color: #999; cursor: pointer; user-select: none; }
+.rv-top input { accent-color: #999; margin: 0; }
+.rv-n:not(:empty) { color: #4a90c0; margin-left: 2px; }
+.rv-hide { margin-left: auto; }
+.rv-next { background: #252525; border: 1px solid #3a3a3a; color: #999; border-radius: 4px; height: 28px; padding: 0 10px; cursor: pointer; font-size: 12px; font-family: inherit; }
+.rv-next:hover { background: #2e2e2e; color: #ddd; }
+.rv-next:disabled { opacity: 0.4; cursor: default; }
+.rv-close { background: transparent; border: 1px solid #3a3a3a; color: #999; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; font-family: inherit; }
+.rv-close:hover { background: #2a2a2a; color: #ddd; }
+.rv-filters { width: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#reviewList { flex: 1; overflow-y: auto; padding: 8px; }
+.rv-card { background: #202020; border: 1px solid #2e2e2e; border-left: 3px solid #2e2e2e; border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; }
+.rv-card:hover { border-color: #555; }
+.rv-card.g-상 { border-left-color: #a04848; }
+.rv-card.g-중 { border-left-color: #a08040; }
+.rv-card.active { border-color: #4a90c0; background: #222830; }
+.rv-card.done { opacity: 0.45; }
+.rv-card.nokey { cursor: default; }
+.rv-head { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; min-width: 0; }
+.rv-grade { padding: 0 5px; border-radius: 3px; font-weight: 700; flex-shrink: 0; }
+.rv-grade.g-상 { background: #4a2020; color: #e88; }
+.rv-grade.g-중 { background: #4a3a1a; color: #eb8; }
+.rv-grade.g-하 { background: #2a2a2a; color: #aaa; }
+.rv-loc { color: #8ab; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rv-sp { color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rv-tail { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.rv-done { color: #408040; }
+.rv-rej { color: #a06060; }
+.rv-jump { background: #252525; border: 1px solid #3a3a3a; color: #999; border-radius: 3px; font-size: 11px; padding: 0 5px; cursor: pointer; font-family: inherit; }
+.rv-jump:hover { color: #ddd; border-color: #555; }
+.rv-line { color: #ccc; margin: 2px 0; word-break: break-all; display: flex; gap: 6px; }
+.rv-lbl { flex: 0 0 40px; color: #666; }
+.rv-line del { text-decoration: none; background: #4a2626; color: #f0b0b0; border-radius: 2px; }
+.rv-line ins { text-decoration: none; background: #23402a; color: #b0f0b8; border-radius: 2px; }
+.rv-basis { color: #888; margin-top: 6px; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-card:hover .rv-basis { -webkit-line-clamp: unset; }
+.rv-empty { color: #666; padding: 16px; text-align: center; }
+#searchBox { width: 264px; }
+#bundleBtn { width: 56px; }
+.build-btn:hover:not(:disabled) { background: #2a2a2a; color: #ddd; border-color: #555; }
+.build-btn:disabled { opacity: 0.4; cursor: default; }
+.bulk-apply { background: #1a3d1a; color: #7dc87d; border: 1px solid #2d5c2d; padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: 600; }
+.bulk-apply:hover { background: #234d23; }
+.over-nav .over-count { color: #c04040; font-weight: 600; }
+.over-nav button { background: #252525; border: 1px solid #3a3a3a; border-radius: 4px; height: 28px; width: 48px; cursor: pointer; font-size: 12px; color: #999; font-family: inherit; }
+tr.overflow-focus { outline: 2px solid #c04040; outline-offset: -2px; }
+tr.save-failed { background: #2a1212; }
+.type { width: 82px; }
+.off { width: 64px; color: #555; font-family: monospace; text-align: right; padding-right: 10px; }
+.jp { width: 236px; color: #999; white-space: pre-wrap; word-break: break-all; }
+.official { color: #5c5c5c; font-size: 12px; margin-top: 3px; }
+.jp-text:hover, .official:hover { background: #1e2433; }
+.jp-text.copied, .official.copied { background: #1a3322; transition: background 0.1s; }
+.kr-cell { width: 330px; }
+.kr-input { width: 100%; min-height: 30px; background: #252525; color: #d4d4d4; border: 1px solid #3a3a3a; padding: 4px 7px; border-radius: 4px; font-size: 13px; font-family: inherit; resize: none; overflow-y: auto; line-height: 1.5; display: block; white-space: pre-wrap; word-break: break-all; cursor: text; }
+.kr-input:focus { border-color: #666; outline: none; }
+.kr-input.saved { border-color: #2a8040; }
+.kr-input.modified { border-color: #b87820; background: #1e1600; }
+.kr-input.warn { border-color: #4a90c4; background: #0d1620; }
+.kr-input.invalid { border-color: #c04040; background: #1e0d0d; }
+.len.warn { color: #5ea8d4; }
+.len.over { color: #c04040; font-weight: bold; }
+.rv-skip { background: #252525; border: 1px solid #3a3a3a; color: #999; border-radius: 3px; font-size: 11px; padding: 0 6px; cursor: pointer; font-family: inherit; }
+.rv-skip:hover { color: #ddd; border-color: #555; }
+.rv-skip.on { background: #3a2222; color: #d09090; border-color: #5c3030; }
 </style>
 </head>
 <body>
 <div class="topbar">
-  <div class="topbar-title">
-    <h1>환세취호전 KR 패치 에디터</h1>
-    <div class="topbar-actions">
-      <span class="stats"><svg id="donut" width="16" height="16" viewBox="0 0 36 36" style="vertical-align:middle;margin-right:5px"><circle cx="18" cy="18" r="14" fill="none" stroke="#333" stroke-width="5"/><circle id="donutArc" cx="18" cy="18" r="14" fill="none" stroke="#22c55e" stroke-width="5" stroke-dasharray="0 88" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span id="statsText"></span></span>
-      <button class="save-btn" id="saveBtn" disabled>저장</button>
-      <button class="ghost-btn" id="buildInjectBtn" title="번역 반영 → HWANSE.EXE 빌드 → 테스트용 디스크 이미지에 삽입 (docs/final-shared.img는 안 건드림)">빌드 및 삽입</button>
-      <button class="ghost-btn" id="deployBtn" title="테스트 이미지를 docs/final-shared.img로 복사 후 커밋 (푸시는 안 함)">배포</button>
-    </div>
-  </div>
-  <div class="toolbar">
-    <div class="tabs" id="tabs"></div>
-    <input type="text" id="searchBox" placeholder="검색 (원문/수정/JP)...">
-    <label><input type="checkbox" id="filterExact"> 완전 일치</label>
-    <label><input type="checkbox" id="filterUnreviewed"> 미검토</label>
-    <select id="filterSelect"></select>
-    <input type="text" id="jumpBox" placeholder="오프셋으로 이동..." style="width:140px">
-    <button class="ghost-btn" id="jumpBtn">이동</button>
-    <button class="ghost-btn" id="bookmarkBtn" title="지정해둔 책갈피로 이동">책갈피</button>
-    <label title="꺼두면 행 편집칸에 포커스해도 맥락 패널이 자동으로 열리지 않음 — × 버튼으로 닫아도 다음 포커스에 다시 열리는 게 불편할 때 사용"><input type="checkbox" id="ctxAutoToggle" checked> 맥락 자동표시</label>
-    <span class="unrev-nav" id="unrevNav" style="display:none"><span class="unrev-count" id="unrevCount"></span><button id="unrevPrev">이전</button><button id="unrevNext">다음</button></span>
-    <span class="unrev-nav fail-nav" id="failNav" style="display:none" title="저장에 실패해 아직 반영되지 않은 행으로 이동 (필터·검색과 무관하게 항상 보인다)"><span class="fail-count" id="failCount"></span><button id="failPrev">이전</button><button id="failNext">다음</button></span>
+<div class="topbar-title">
+  <h1>환세취호전 번역 에디터</h1>
+  <div class="topbar-actions">
+    <span class="stats" id="statsText"></span>
+    <button class="build-btn" id="jumpEditBtn" title="마지막 편집 위치로 (Ctrl+D)" disabled>↩</button>
+    <button class="save-btn" id="saveBtn" title="저장 (Ctrl+S)" disabled>저장</button>
+    <button class="build-btn" id="buildBtn" title="번역을 HWANSE.EXE에 삽입 (kr-patch/build/)">빌드</button>
+    <button class="build-btn" id="bundleBtn" title="빌드한 EXE를 테스트용 디스크 이미지에 삽입 (kr-patch/build/)">번들</button>
+    <button class="build-btn" id="deployBtn" title="디스크 이미지를 docs/로 복사하고 패치 페이지 데이터 갱신·검사 (커밋은 따로)">배포</button>
   </div>
 </div>
-
+<div class="toolbar">
+  <select id="filterType">
+    <option value="">전체 타입</option>
+    <option value="dialog">대사</option>
+    <option value="monolog">독백·설명</option>
+    <option value="menu">레이블</option>
+  </select>
+</div>
+<div class="toolbar toolbar-search">
+  <input type="text" id="searchBox" placeholder="검색 (JP/KR)...">
+  <label><input type="checkbox" id="filterExact"> 완전 일치</label>
+  <span class="over-nav" id="overNav" style="display:none" title="길이가 안 맞거나 저장에 실패한 줄 ([ · ])"><span class="over-count" id="overCount"></span>오류 <button id="overPrev">이전</button><button id="overNext">다음</button></span>
+  <button class="build-btn" id="reviewBtn" title="검토 문서 지적 목록" style="display:none">검토<span id="reviewBadge"></span></button>
+</div>
+</div>
 <div class="fill-bar" id="fillBar" style="display:none">
   <span class="fill-info" id="fillInfo"></span>
-  <input type="text" id="fillInput" placeholder="수정 입력...">
+  <input type="text" id="fillInput" placeholder="KR 입력...">
   <button id="fillApply">전체 적용</button>
 </div>
-
-<div id="bulkBar" style="display:none">
-  <span class="fill-info" id="bulkCount"></span>
-  <button id="bulkCopyJp">JP 복사</button>
-  <button id="bulkConfirm" title="수정 없이 전체 확정 처리 (이미 수정칸에 값이 있는 행은 건너뜀)">일괄 확정</button>
-  <button id="bulkCancel">선택 해제</button>
-</div>
-
-<table>
-  <thead><tr>
-    <th class="off">OFF</th>
-    <th class="orig">원문 (클릭 시 복사)</th>
-    <th class="fixed-cell">수정</th>
-    <th class="len">Byte</th>
-  </tr></thead>
-  <tbody id="tbody"></tbody>
-</table>
-
-<div id="contextPanel">
-  <div class="ctx-header">
-    <h3>맥락 (원문 순서 기준)</h3>
-    <button id="ctxClose">×</button>
+<div class="review-panel" id="reviewPanel">
+  <div class="rv-top">
+    <h2>검토 <span class="rv-count" id="reviewCount"></span></h2>
+    <button class="rv-next" id="reviewNext" title="다음 미처리 지적으로 이동">다음 미처리</button>
+    <button class="rv-close" id="reviewClose" title="닫기">×</button>
+    <div class="rv-filters">
+      <label><input type="checkbox" id="reviewG상" checked> 상<span class="rv-n" id="reviewN상"></span></label>
+      <label><input type="checkbox" id="reviewG중" checked> 중<span class="rv-n" id="reviewN중"></span></label>
+      <label><input type="checkbox" id="reviewG하" checked> 하<span class="rv-n" id="reviewN하"></span></label>
+      <label class="rv-hide"><input type="checkbox" id="reviewHideDone" checked> 처리된 것 숨기기</label>
+    </div>
   </div>
-  <div id="ctxRows"></div>
+  <div id="reviewList"></div>
 </div>
-
+<table>
+<thead><tr>
+  <th class="type">타입</th>
+  <th class="off">OFF</th>
+  <th class="jp">JP</th>
+  <th class="kr-cell">KR</th>
+  <th class="len">Byte</th>
+</tr></thead>
+<tbody id="tbody"></tbody>
+</table>
 <div class="toast" id="toast"></div>
+<div class="bulk-bar" id="bulkBar" style="display:none">
+  <span id="bulkCount"></span>
+  <button class="bulk-apply" id="bulkCopyJp">JP 복사</button>
+  <button class="bulk-apply" id="bulkCopyKr">KR 복사</button>
+  <button class="bulk-cancel" id="bulkCancel">취소</button>
+</div>
 
 <script>
-const SECTIONS = [
-  { id: 'dialogue', key: 'dialogue', label: '대사',      rows: (e) => e.table == null },
-  { id: 'table',    key: 'dialogue', label: '독백·설명', rows: (e) => e.table != null },
-  { id: 'labels',   key: 'labels',   label: '레이블' },
-];
-function curTabDef() { return SECTIONS.find((s) => s.id === curTab) || SECTIONS[0]; }
-let data = null;
-let curTab = 'dialogue';
-let curSection = 'dialogue';
+const $ = (id) => document.getElementById(id);
+
+let rows = [];
+const rowByKey = new Map();
+let filteredRows = [];
+let trByKey = new Map();
 const modified = {};
-let unreviewedOffsets = [];
-let unreviewedIdx = -1;
-let saveFailures = [];
-let saveFailureIdx = -1;
-let dialogueIndexByOffset = new Map();
+const saveFailures = new Map();
+let problemKeys = [];
+let problemKey = null;
 let selection = new Set();
 let rangeStart = null;
-let bookmarkOffset = null;
+let lastEditedKey = null;
 
-let ctxAutoShow = localStorage.getItem('suikoCtxAuto') !== '0';
+const LINE_CAP = 24;
+const TYPES = { dialog: '대사', monolog: '독백·설명', menu: '레이블' };
 
+function trimPad(s) { return s.replace(/　+$/u, ''); }
 function byteLen(s) {
   let n = 0;
   for (const ch of s) n += ch.codePointAt(0) <= 0x7f ? 1 : 2;
   return n;
 }
-function capByteLen(s) { return byteLen((s || '').replace(/　+$/u, '')); }
-function need(section, e) { return e.length; }
+function escHtml(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-function validity(section, got, n) {
-  if (section === 'labels') {
-    if (got > n) return 'over';
-    if ((n - got) % 2 !== 0) return 'odd';
-    return 'ok';
-  }
-  return got === n ? 'ok' : (got > n ? 'over' : 'under');
-}
-function keyOf(section, e) { return section + ':' + e.offset; }
-function currentFixed(section, e) {
-  const k = keyOf(section, e);
-  return k in modified ? modified[k] : (e.fixed || '');
-}
-
-function esc(s) { return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function escAttr(s) { return esc(s).replace(/"/g,'&quot;'); }
-
-function debounce(fn, delay) {
-  let timer = null;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), delay);
-  };
-}
-const scheduleStatsUpdate = debounce(() => {
-  computeDupSuggestions();
-  recomputeUnreviewed();
-  updateStats();
-  renderFilterSelect();
-}, 200);
-
-let toastTimer = null;
-function toast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
-}
-
-function filterRemainingCounts() {
-  const counts = new Map(FILTERS.map((f) => [f.value, 0]));
-  for (const e of data.dialogue) {
-    const fixed = currentFixed('dialogue', e);
-    for (const filter of FILTERS) {
-      if (isReviewedFor(filter, e, fixed)) continue;
-      if (filter.test(fixed, e)) counts.set(filter.value, counts.get(filter.value) + 1);
-    }
-  }
-  return counts;
-}
-
-function renderFilterSelect() {
-  const sel = document.getElementById('filterSelect');
-  const prev = sel.value;
-  const counts = filterRemainingCounts();
-  sel.innerHTML = '';
-  const none = document.createElement('option');
-  none.value = '';
-  none.textContent = '필터 없음';
-  sel.appendChild(none);
-  let group = null, groupName = null;
-  for (const f of FILTERS) {
-    const n = counts.get(f.value);
-    if (n === 0 && f.value !== prev) continue;
-    if (!group || f.group !== groupName) {
-      groupName = f.group;
-      group = document.createElement('optgroup');
-      group.label = groupName;
-      sel.appendChild(group);
-    }
-    const o = document.createElement('option');
-    o.value = f.value;
-    o.textContent = `${f.label} (${n})`;
-    group.appendChild(o);
-  }
-  sel.value = prev;
-}
+function savedKr(e) { return e.fixed || e.text; }
+function shown(e, kr) { return e.unit ? kr : trimPad(kr); }
+function inputKr(e) { return e.key in modified ? modified[e.key] : shown(e, savedKr(e)); }
+function currentKr(e) { return inputKr(e) || (e.key in modified ? e.text : ''); }
 
 async function load() {
-  data = await fetch('/api/translation').then(r => r.json());
-  dialogueIndexByOffset = new Map(data.dialogue.map((e, i) => [e.offset, i]));
-  bookmarkOffset = await fetch('/api/bookmark').then(r => r.json()).then((b) => b.offset);
-  computeDupSuggestions();
-  renderTabs();
+  const data = await fetch('/api/translation').then((r) => r.json());
+  let unit = null;
+  for (const e of data.dialogue) {
+    e.key = `dialogue:${e.offset}`;
+    e.type = e.table == null ? 'dialog' : 'monolog';
+    if (e.table == null) continue;
+    if (!unit || e.tableStart || unit[0].table !== e.table) unit = [];
+    unit.push(e);
+    e.unit = unit;
+  }
+  for (const e of data.labels) {
+    e.key = `labels:${e.offset}`;
+    e.type = 'menu';
+  }
+  rows = [...data.dialogue, ...data.labels];
+  rows.forEach((e, i) => { e.pos = i; rowByKey.set(e.key, e); });
   render();
 }
 
-function renderTabs() {
-  const tabs = document.getElementById('tabs');
-  tabs.innerHTML = '';
-  for (const s of SECTIONS) {
-    const btn = document.createElement('button');
-    const list = (data[s.key] || []).filter(s.rows || (() => true));
-    btn.textContent = `${s.label} (${list.length})`;
-    btn.className = s.id === curTab ? 'active' : '';
-    btn.onclick = () => {
-      curTab = s.id;
-      curSection = s.key;
-      selection.clear();
-      rangeStart = null;
-      updateBulkBar();
-      render();
-    };
-    tabs.appendChild(btn);
-  }
-}
-
-function mistransNumber(fixed, e) {
-  const kr = fixed || e.text;
-  const jp = e.jp || '';
-  if (!kr || !jp) return false;
-  const digits = (s) => (s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-    .match(/\d+/g) || []).map(Number).sort((a, b) => a - b).join(',');
-  const a = digits(jp), b = digits(kr);
-  return !!a && !!b && a !== b;
-}
-
-const MISTRANS_PAIRS = [
-  ['降りる|下りる|降ろ', ['내려', '내리'], '登る|上がる|上る|昇', ['올라', '올리']],
-  ['売っ|売る|売り|売ら', ['팔', '파시', '판매'], '買っ|買う|買い|買わ', ['사시', '삽니', '구입']],
-  ['死ん|死ぬ|死に', ['죽'], '生きて|生きる', ['살아']],
-  ['右', ['오른'], '左', ['왼']],
-  ['前に進|進む', ['앞으로', '전진'], '戻る|引き返', ['돌아', '되돌']],
-];
-function mistransDirection(fixed, e) {
-  const kr = fixed || e.text;
-  const jp = e.jp || '';
-  if (!kr || !jp) return false;
-  for (const [jpA, krA, jpB, krB] of MISTRANS_PAIRS) {
-    const hasA = new RegExp(jpA).test(jp), hasB = new RegExp(jpB).test(jp);
-    const krHasA = krA.some((k) => kr.includes(k)), krHasB = krB.some((k) => kr.includes(k));
-    if (hasA && !hasB && krHasB && !krHasA) return true;
-    if (hasB && !hasA && krHasA && !krHasB) return true;
-  }
-  return false;
-}
-
-const MISTRANS_NAMES = [
-  ['アターホー', '아타호'], ['スマッシュ', '스마슈'], ['リンシャン', '린샹'],
-  ['ダリオス', '다리오스'], ['サスケ', '사스케'], ['ミンメイ', '민메이'],
-  ['シュリ', '슈리'], ['メイメイ', '메이메이'], ['トウコツ', '도올'],
-];
-function mistransName(fixed, e) {
-  const kr = fixed || e.text;
-  const jp = e.jp || '';
-  if (!kr || !jp) return false;
-  return MISTRANS_NAMES.some(([j, k]) => jp.includes(j) && !kr.includes(k));
-}
-
-function mistransLength(fixed, e) {
-  const kr = fixed || e.text;
-  const jp = e.jp || '';
-  if (!kr || !jp) return false;
-  const vlen = (s) => [...s.replace(/[　\s「」『』！？…，、。．]/g, '')].length;
-  const a = vlen(jp), b = vlen(kr);
-  return a >= 8 && b > 0 && a / b >= 2.5;
-}
-
-const PUNCT_REPEAT_SET = new Set(['！', '？', '…', '、', '，', '。', '．', '「', '」', '『', '』', '～', '∼']);
-const PUNCT_TONE_SET = new Set(['！', '？', '…']);
-function punctRuns(s) {
-  const m = {};
-  const c = [...s.replace(/～/g, '∼')];
-  for (let i = 0; i < c.length; i++) {
-    if (!PUNCT_REPEAT_SET.has(c[i])) continue;
-    let j = i;
-    while (j < c.length && c[j] === c[i]) j++;
-    m[c[i]] = Math.max(m[c[i]] || 0, j - i);
-    i = j - 1;
-  }
-  return m;
-}
-function punctCategory(fixed, e) {
-  const kr = fixed || e.text;
-  const jp = e.jp || '';
-  if (!kr || !jp) return null;
-  const rk = punctRuns(kr), rj = punctRuns(jp);
-  const jpTone = new Set([...jp].filter((c) => PUNCT_TONE_SET.has(c)));
-  const added = [...new Set([...kr].filter((c) => PUNCT_TONE_SET.has(c)))].filter((c) => !jpTone.has(c));
-  if (added.some((c) => rk[c] >= 2)) return 'added-repeat';
-  if (added.length) return 'added';
-  if (Object.keys(rk).some((c) => rk[c] > (rj[c] || 1))) return 'amplified';
-  return null;
-}
-function punctLastMismatch(fixed, e) {
-  const kr = fixed || e.text;
-  const jp = e.jp || '';
-  if (!kr || !jp) return false;
-  const krLast = kr.replace(/　+$/u, '').slice(-1);
-  const jpLast = jp.replace(/　+$/u, '').slice(-1);
-  return PUNCT_TONE_SET.has(krLast) && PUNCT_TONE_SET.has(jpLast) && krLast !== jpLast;
-}
-
-function residualGuman(fixed, e) {
-  return (fixed || e.text).includes('구만');
-}
-
-function residualPeriod(fixed, e) {
-  const kr = fixed || e.text;
-  return kr.includes('．') || kr.includes('.');
-}
-
-const DUP_STRIP_RE = /[　「」『』…？！～（）－／＆○☆→←↓、：％〒]/g;
-function dupNormJp(jp) { return (jp || '').replace(DUP_STRIP_RE, ''); }
-
-let dupSuggestionByOffset = new Map();
-
-function computeDupSuggestions() {
-  dupSuggestionByOffset = new Map();
-  const groups = new Map();
-  for (const e of data.dialogue) {
-    const key = dupNormJp(e.jp);
-    if (!key) continue;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(e);
-  }
-  const isDecided = (e) => !!e.confirmed || !!(e.fixed && e.fixed.length);
-  const finalKR = (e) => (e.fixed && e.fixed.length) ? e.fixed : e.text;
-
-  for (const entries of groups.values()) {
-    if (entries.length < 2) continue;
-    const decided = entries.filter(isDecided);
-    const undecided = entries.filter((e) => !isDecided(e));
-    if (!decided.length || !undecided.length) continue;
-
-    const byValue = new Map();
-    for (const e of decided) {
-      let c = byValue.get(finalKR(e));
-      if (!c) byValue.set(finalKR(e), c = { count: 0, jps: new Set() });
-      c.count++;
-      c.jps.add(e.jp);
-    }
-    const candidates = [...byValue.entries()]
-      .map(([value, c]) => ({ value, count: c.count, jps: c.jps }))
-      .sort((a, b) => b.count - a.count);
-    if (candidates.length > 1 && candidates[1].count >= 2) {
-      continue;
-    }
-    const unanimous = candidates.length === 1;
-    for (const e of undecided) {
-      const fits = (c) => byteLen(c.value) === e.length;
-      const sameJp = (c) => c.jps.has(e.jp);
-      const chosen = candidates.find((c) => sameJp(c) && fits(c))
-        || candidates.find(sameJp)
-        || candidates.find(fits)
-        || candidates[0];
-      const agreed = chosen.value, agreedCount = chosen.count;
-      const others = candidates.filter((c) => c !== chosen).map((c) => c.value);
-      const srcJp = sameJp(chosen) ? null : [...chosen.jps][0];
-      if (agreed === e.text) {
-        dupSuggestionByOffset.set(e.offset, { type: 'confirm', agreed, agreedCount, others, srcJp });
-      } else {
-        const gotLen = byteLen(agreed);
-        const type = gotLen === e.length
-          ? (unanimous && agreedCount >= 2 && !srcJp ? 'strong' : 'weak')
-          : 'length';
-        dupSuggestionByOffset.set(e.offset, { type, agreed, agreedCount, need: e.length, got: gotLen, others, srcJp });
-      }
-    }
-  }
-}
-
-function missingLeadFormat(fixed, e) {
-  const kr = fixed || e.text;
-  if (!kr) return false;
-  const first = [...kr][0];
-  return first !== '「' && first !== '　';
-}
-
-const FILTERS = [
-  { value: 'dup-confirm',        group: '중복 JP',  label: '확정 가능',         test: (f, e) => dupTypeOf(e) === 'confirm' },
-  { value: 'dup-strong',         group: '중복 JP',  label: '제안(강한신호)',    test: (f, e) => dupTypeOf(e) === 'strong' },
-  { value: 'dup-weak',           group: '중복 JP',  label: '제안(약한신호)',    test: (f, e) => dupTypeOf(e) === 'weak' },
-  { value: 'dup-length',         group: '중복 JP',  label: '참고(길이 불일치)', test: (f, e) => dupTypeOf(e) === 'length' },
-
-  { value: 'lead-format',        group: '줄머리 표기', label: '「/공백 없음', test: missingLeadFormat,
-    note: (f, e) => `첫 글자 "${[...(f || e.text)][0] || ''}" — 나레이션이면 정상, 대사라면 앞에 「 또는 　가 빠진 것` },
-
-  { value: 'qa-punct-added-repeat', group: 'QA 재검증', label: '부호 추가+반복',
-    test: (f, e) => punctCategory(f, e) === 'added-repeat',
-    note: (f, e) => `JP엔 없는 어조 부호를 넣고 반복까지 함 — JP: ${e.jp}` },
-  { value: 'qa-punct-amplified',    group: 'QA 재검증', label: '부호 반복 증폭',
-    test: (f, e) => punctCategory(f, e) === 'amplified',
-    note: (f, e) => `JP보다 더 길게 반복됨 — JP: ${e.jp}` },
-  { value: 'qa-punct-lastchar',     group: 'QA 재검증', label: '끝 부호 종류 다름',
-    test: punctLastMismatch,
-    note: (f, e) => `JP: ${e.jp}` },
-  { value: 'qa-guman',              group: 'QA 재검증', label: '구만 잔존',
-    test: residualGuman,
-    note: () => '표준어 정규화(~구먼) 정책 적용 전 표기 — CLAUDE.md 참고' },
-  { value: 'qa-period',             group: 'QA 재검증', label: '마침표 잔존',
-    test: residualPeriod,
-    note: () => 'GUIDE 2-3: 문장 끝 허용 부호는 ！？…뿐, 마침표 금지' },
-];
-const FILTER_BY_VALUE = new Map(FILTERS.map((f) => [f.value, f]));
-
-function dupTypeOf(e) {
-  const sug = dupSuggestionByOffset.get(e.offset);
-  return sug ? sug.type : null;
-}
-
-function isReviewedFor(filter, e, fixed) {
-  return !!(fixed || e.confirmed);
-}
-
-const SEARCH_NORM_MAP = { ' ': '　', '!': '！', '?': '？', ',': '，', '~': '∼', '～': '∼' };
-const SEARCH_NORM_RE = /[ !?,~～]/g;
-function searchNorm(s) { return s.replace(SEARCH_NORM_RE, (c) => SEARCH_NORM_MAP[c]); }
-
-const GAME_FORM_RE = /[\x20-\x7e～・]/;
+const GAME_FORM_RE = /[\n\r\x20-\x7e～・]/;
 const GAME_FORM_SKIP_RE = /[.%]/;
 function toGameForm(s) {
-  const out = s.replace(/ /g, '　').replace(/[~～]/g, '∼').replace(/・/g, '·');
+  const out = s.replace(/[\n\r]/g, '').replace(/ /g, '　').replace(/[~～]/g, '∼').replace(/・/g, '·');
   if (GAME_FORM_SKIP_RE.test(out)) return out;
   return out.replace(/[!-}]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xFEE0));
 }
-
-function isUnreviewed(section, e, fixed) {
-  return !fixed && !e.confirmed;
+function searchNorm(s) {
+  return s.replace(/ /g, '　').replace(/[~～]/g, '∼').replace(/・/g, '·')
+    .replace(/[!-}]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xFEE0)).toLowerCase();
 }
 
-const DUP_TYPE_LABEL = { confirm: '확정 가능', strong: '제안(강한신호)', weak: '제안(약한신호)', length: '참고(길이 불일치)' };
-function annotationsFor(e) {
-  if (curSection !== 'dialogue') return [];
-  const out = [];
-  const curFixed = currentFixed(curSection, e);
-  for (const filter of FILTERS) {
-    if (!filter.note) continue;
-    if (isReviewedFor(filter, e, curFixed)) continue;
-    if (!filter.test(curFixed, e)) continue;
-    out.push({ cls: 'note-filter', label: `${filter.group}: ${filter.label}`, text: filter.note(curFixed, e) });
+function lenState(e) {
+  if (e.unit) {
+    const need = e.unit.reduce((s, x) => s + x.length, 0);
+    const got = e.unit.reduce((s, x) => s + byteLen(currentKr(x)), 0);
+    const over = got !== need;
+    const warn = e.unit.some((x) => byteLen(trimPad(currentKr(x))) > LINE_CAP && x.key in modified);
+    const last = e === e.unit[e.unit.length - 1];
+    return { text: last ? `${got}/${need}` : '', bad: over, cls: over ? 'over' : warn ? 'warn' : 'ok' };
   }
-  const sug = dupSuggestionByOffset.get(e.offset);
-  if (sug) {
-    let text = `동일 JP ${sug.agreedCount}건 확정 → ${sug.agreed}`;
-    if (sug.type === 'length') text += ` (필요 ${sug.need}B / 이 값 ${sug.got}B — 그대로 못 넣음)`;
-    out.push({
-      cls: 'note-dup',
-      label: `중복 JP: ${DUP_TYPE_LABEL[sug.type] || sug.type}`,
-      text,
-    });
-    if (sug.srcJp) {
-      out.push({
-        cls: 'note-dup-alt',
-        label: '중복 JP: 출처 JP가 다름 — 끝 부호 확인',
-        text: sug.srcJp,
-      });
-    }
-    if (sug.others.length) {
-      out.push({
-        cls: 'note-dup-alt',
-        label: `중복 JP: 다른 확정본 ${sug.others.length}종`,
-        text: sug.others.join('   ·   '),
-      });
-    }
-  }
-  return out;
+  const got = byteLen(trimPad(currentKr(e)));
+  const bad = got > e.length || (e.length - got) % 2 !== 0;
+  return { text: `${got}/${e.length}`, bad, cls: bad ? 'over' : 'ok' };
 }
 
-function passesFilters(e) {
-  if (hasSaveFailure(curSection, e.offset)) return true;
-  const q = document.getElementById('searchBox').value; // trim() 금지 — 의미 있는 전각 공백(U+3000)까지 지운다
-  const exactMatch = document.getElementById('filterExact').checked;
-  const unrevOnly = document.getElementById('filterUnreviewed').checked;
-  const filterVal = document.getElementById('filterSelect').value;
-  const fixed = currentFixed(curSection, e);
-  const jp = e.jp || '';
-  if (q) {
-    if (exactMatch) {
-      if (e.text !== q && fixed !== q && jp !== q) return false;
-    } else {
-      const qn = searchNorm(q);
-      if (!searchNorm(e.text).includes(qn) && !searchNorm(fixed).includes(qn)
-          && !searchNorm(jp).includes(qn)) return false;
-    }
+function boxClass(e) {
+  if (!(e.key in modified)) return 'kr-input';
+  const warn = e.unit && byteLen(trimPad(currentKr(e))) > LINE_CAP;
+  return `kr-input modified${warn ? ' warn' : ''}${lenState(e).bad ? ' invalid' : ''}`;
+}
+
+function officialHtml(e) {
+  return trimPad(currentKr(e)) === trimPad(e.text) ? '' : escHtml(trimPad(e.text));
+}
+
+function rowClass(e, idx) {
+  return [
+    selection.has(e.key) ? 'row-selected' : '',
+    rangeStart === idx ? 'range-start' : '',
+    saveFailures.has(e.key) ? 'save-failed' : '',
+  ].filter(Boolean).join(' ');
+}
+
+function rowHtml(e, idx) {
+  const len = lenState(e);
+  return `<tr data-key="${e.key}" class="${rowClass(e, idx)}">
+<td class="type type-${e.type}"><span>${TYPES[e.type]}</span></td>
+<td class="off">${e.offset}</td>
+<td class="jp"><div class="jp-text" title="클릭하여 복사">${escHtml(e.jp)}</div><div class="official" title="정식판 문구 — 클릭하여 복사">${officialHtml(e)}</div></td>
+<td class="kr-cell"><div class="${boxClass(e)}">${escHtml(inputKr(e))}</div></td>
+<td class="len ${len.cls}">${len.text}</td>
+</tr>`;
+}
+
+function matches(e, type, query, exact) {
+  if (saveFailures.has(e.key)) return true;
+  if (type && e.type !== type) return false;
+  if (!query) return true;
+  const kr = searchNorm(currentKr(e)), jp = searchNorm(e.jp || '');
+  if (exact) return trimPad(kr) === trimPad(query) || (jp !== '' && trimPad(jp) === trimPad(query));
+  return kr.includes(query) || jp.includes(query);
+}
+
+function render() {
+  const type = $('filterType').value;
+  const query = searchNorm($('searchBox').value);
+  const exact = $('filterExact').checked;
+  filteredRows = rows.filter((e) => matches(e, type, query, exact));
+  rangeStart = null;
+  $('fillInfo').textContent = `${filteredRows.length}건`;
+  $('fillBar').style.display = exact && query && filteredRows.length ? 'flex' : 'none';
+  drawRows();
+}
+
+function drawRows() {
+  const tbody = $('tbody');
+  tbody.innerHTML = filteredRows.map(rowHtml).join('');
+  trByKey = new Map(Array.from(tbody.children, (tr) => [tr.dataset.key, tr]));
+  updateStatus();
+}
+
+function paintRow(e) {
+  const tr = trByKey.get(e.key);
+  if (!tr) return;
+  const box = tr.querySelector('.kr-input');
+  box.className = boxClass(e);
+  if (box.tagName === 'DIV') box.textContent = inputKr(e);
+  else if (box.value !== inputKr(e) && document.activeElement !== box) box.value = inputKr(e);
+  tr.querySelector('.official').innerHTML = officialHtml(e);
+  const len = lenState(e);
+  const cell = tr.querySelector('.len');
+  cell.textContent = len.text;
+  cell.className = `len ${len.cls}`;
+  tr.classList.toggle('save-failed', saveFailures.has(e.key));
+}
+
+function setKr(e, val) {
+  const base = shown(e, savedKr(e));
+  const full = shown(e, val || (base ? e.text : ''));
+  if (full === base) delete modified[e.key];
+  else modified[e.key] = val;
+  for (const x of e.unit || [e]) saveFailures.delete(x.key);
+  lastEditedKey = e.key;
+  for (const x of e.unit || [e]) paintRow(x);
+}
+
+function updateStatus() {
+  const keys = new Set(saveFailures.keys());
+  for (const k of Object.keys(modified)) if (lenState(rowByKey.get(k)).bad) keys.add(k);
+  problemKeys = [...keys].sort((a, b) => rowByKey.get(a).pos - rowByKey.get(b).pos);
+  $('overCount').textContent = `${problemKeys.length}건 `;
+  $('overNav').style.display = problemKeys.length ? 'inline-flex' : 'none';
+
+  const n = Object.keys(modified).length;
+  const parts = [`전체: ${rows.length}건`];
+  if (filteredRows.length < rows.length) parts.push(`표시: ${filteredRows.length}건`);
+  if (n) parts.push(`수정: ${n}건`);
+  $('statsText').textContent = parts.join(' | ');
+  $('saveBtn').disabled = n === 0;
+  $('jumpEditBtn').disabled = !lastEditedKey;
+}
+
+function editRow(tr, caret) {
+  let box = tr.querySelector('.kr-input');
+  if (box.tagName === 'DIV') {
+    const e = rowByKey.get(tr.dataset.key);
+    const ta = document.createElement('textarea');
+    ta.className = box.className;
+    ta.rows = 1;
+    ta.style.height = `${box.offsetHeight}px`;
+    ta.value = inputKr(e);
+    ta.placeholder = ta.value || e.key in modified ? trimPad(e.text) : '';
+    box.replaceWith(ta);
+    box = ta;
   }
-  if (unrevOnly && !isUnreviewed(curSection, e, fixed)) return false;
-  if (filterVal) {
-    if (curSection !== 'dialogue') return false;
-    const filter = FILTER_BY_VALUE.get(filterVal);
-    if (!filter) return false;
-    if (isReviewedFor(filter, e, fixed)) return false;
-    if (!filter.test(fixed, e)) return false;
+  box.focus({ preventScroll: true });
+  const at = caret ?? box.value.length;
+  box.setSelectionRange(at, at);
+  return box;
+}
+
+function gotoRow(key, focusClass, edit = true) {
+  const e = rowByKey.get(key);
+  if (!e) return false;
+  if (!trByKey.has(key)) {
+    $('filterType').value = '';
+    $('searchBox').value = '';
+    $('filterExact').checked = false;
+    render();
   }
+  const tr = trByKey.get(key);
+  for (const c of ['overflow-focus', 'review-focus']) {
+    document.querySelectorAll(`#tbody tr.${c}`).forEach((x) => x.classList.remove(c));
+  }
+  if (focusClass) tr.classList.add(focusClass);
+  tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (edit) editRow(tr);
+  else document.activeElement.blur();
   return true;
 }
 
-function filteredRows() {
-  const tab = curTabDef();
-  const rows = tab.rows ? (data[curSection] || []).filter(tab.rows) : (data[curSection] || []);
-  return rows.filter(passesFilters);
+function gotoProblem(delta) {
+  if (!problemKeys.length) return;
+  const pos = problemKey === null ? -1 : rowByKey.get(problemKey).pos;
+  const after = problemKeys.filter((k) => rowByKey.get(k).pos > pos);
+  const before = problemKeys.filter((k) => rowByKey.get(k).pos < pos);
+  problemKey = delta > 0 ? (after[0] ?? problemKeys[0]) : (before.pop() ?? problemKeys[problemKeys.length - 1]);
+  gotoRow(problemKey, 'overflow-focus', false);
+  if (saveFailures.has(problemKey)) showToast(saveFailures.get(problemKey), 'err');
 }
 
-function dropRowIfFiltered(tr, e) {
-  if (passesFilters(e)) return;
-  tr.remove();
-  recomputeUnreviewed();
-  updateStats();
-  renderFilterSelect();
+function jumpToLastEdit() {
+  if (lastEditedKey) gotoRow(lastEditedKey);
 }
 
-function jumpToOffset(offset) {
-  document.getElementById('searchBox').value = '';
-  document.getElementById('filterUnreviewed').checked = false;
-  document.getElementById('filterSelect').value = '';
-  curSection = 'dialogue';
-  render();
-  const row = document.querySelector(`tr[data-offset="${offset}"]`);
-  if (!row) { toast('해당 오프셋을 찾을 수 없음: ' + offset); return; }
-  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  row.classList.add('jump-focus');
-  setTimeout(() => row.classList.remove('jump-focus'), 2000);
+let toastTimer = null;
+function showToast(msg, type) {
+  const toast = $('toast');
+  toast.textContent = msg;
+  toast.style.background = type === 'ok' ? '#2a9d5c' : type === 'err' ? '#c0392b' : '#333';
+  clearTimeout(toastTimer);
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => toast.classList.remove('show'), type === 'err' ? 6000 : 2500);
 }
 
-function updateBulkBar() {
-  const bar = document.getElementById('bulkBar');
-  if (selection.size === 0) { bar.style.display = 'none'; return; }
-  bar.style.display = 'flex';
-  document.getElementById('bulkCount').textContent = selection.size + '행 선택';
-}
-
-function applySelectionClasses(trs) {
-  (trs || Array.from(document.getElementById('tbody').children)).forEach((tr, i) => {
-    tr.classList.toggle('row-selected', selection.has(tr.dataset.key));
-    tr.classList.toggle('range-start', rangeStart !== null && i === rangeStart);
+function post(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  }).then((r) => r.json()).then((r) => {
+    if (r.error) throw new Error(r.error.split('\n')[0]);
+    return r;
   });
 }
 
-document.getElementById('tbody').addEventListener('click', (ev) => {
-  const offCell = ev.target.closest('td.off');
-  if (!offCell || ev.target.closest('.bookmark-btn')) return;
-  const tr = offCell.closest('tr');
-  if (!tr) return;
-  const trs = Array.from(document.getElementById('tbody').children);
-  const idx = trs.indexOf(tr);
-  if (idx < 0) return;
+let saving = false;
+async function save() {
+  const sent = { ...modified };
+  if (saving || !Object.keys(sent).length) return;
+  saving = true;
+  $('saveBtn').textContent = '저장 중...';
+  try {
+    const edits = Object.entries(sent).map(([key, fixed]) => {
+      const e = rowByKey.get(key);
+      return { key, section: key.split(':')[0], offset: e.offset, fixed };
+    });
+    const { results } = await post('/api/save', { edits });
+    saveFailures.clear();
+    let saved = 0;
+    for (const [key, r] of Object.entries(results)) {
+      const e = rowByKey.get(key);
+      if (!r.ok) { saveFailures.set(key, r.error); continue; }
+      saved++;
+      e.fixed = r.fixed;
+      if (modified[key] === sent[key]) delete modified[key];
+    }
+    for (const key of Object.keys(results)) {
+      const e = rowByKey.get(key);
+      for (const x of e.unit || [e]) paintRow(x);
+      const box = trByKey.get(key)?.querySelector('.kr-input');
+      if (!box || saveFailures.has(key) || key in modified) continue;
+      if (box.tagName === 'TEXTAREA' && box.value !== inputKr(e)) box.value = inputKr(e);
+      box.classList.add('saved');
+      setTimeout(() => box.classList.remove('saved'), 1500);
+    }
+    updateStatus();
+    renderReview();
+    if (saveFailures.size) {
+      const first = problemKeys.find((k) => saveFailures.has(k));
+      problemKey = first;
+      gotoRow(first, 'overflow-focus', false);
+      showToast(`${saved}건 저장, ${saveFailures.size}건 실패 — ${saveFailures.get(first)}`, 'err');
+    } else {
+      showToast(`${saved}건 저장됨`, 'ok');
+    }
+  } catch (err) {
+    showToast(`저장 실패: ${err.message}`, 'err');
+  }
+  saving = false;
+  $('saveBtn').textContent = '저장';
+  updateStatus();
+}
 
+function hasUnsaved() { return Object.keys(modified).length > 0; }
+
+function bindPipeline(id, url, label) {
+  const btn = $(id);
+  btn.addEventListener('click', async () => {
+    if (hasUnsaved()) { showToast(`미저장 변경이 있습니다 — 저장 후 ${label}하세요`, 'err'); return; }
+    const all = ['buildBtn', 'bundleBtn', 'deployBtn'].map($);
+    all.forEach((b) => { b.disabled = true; });
+    btn.textContent = `${label} 중`;
+    try {
+      const r = await post(url);
+      showToast(r.message, r.ok ? 'ok' : 'err');
+    } catch (err) {
+      showToast(`${label} 실패: ${err.message}`, 'err');
+    }
+    all.forEach((b) => { b.disabled = false; });
+    btn.textContent = label;
+  });
+}
+
+function updateSelection() {
+  filteredRows.forEach((e, i) => { trByKey.get(e.key).className = rowClass(e, i); });
+  $('bulkBar').style.display = selection.size ? 'flex' : 'none';
+  $('bulkCount').textContent = `${selection.size}행 선택`;
+}
+
+function clearSelection() {
+  selection.clear();
+  rangeStart = null;
+  updateSelection();
+}
+
+function selectRange(idx) {
   if (rangeStart === null) {
     selection.clear();
     rangeStart = idx;
   } else if (rangeStart === idx) {
-    rangeStart = null;
     selection.clear();
+    rangeStart = null;
   } else {
-    const lo = Math.min(rangeStart, idx), hi = Math.max(rangeStart, idx);
-    selection.clear();
-    for (let i = lo; i <= hi; i++) selection.add(trs[i].dataset.key);
+    const [lo, hi] = [Math.min(rangeStart, idx), Math.max(rangeStart, idx)];
+    selection = new Set(filteredRows.slice(lo, hi + 1).map((e) => e.key));
     rangeStart = null;
   }
-  updateBulkBar();
-  applySelectionClasses(trs);
-});
-
-function bulkCopyJp() {
-  const texts = [];
-  for (const key of selection) {
-    const section = key.slice(0, key.indexOf(':'));
-    const offset = parseInt(key.slice(key.indexOf(':') + 1), 10);
-    const entry = (data[section] || []).find((x) => x.offset === offset);
-    if (entry && entry.jp) texts.push(entry.jp);
-  }
-  navigator.clipboard && navigator.clipboard.writeText(texts.join('\n'));
-  toast(texts.length + '건 JP 복사됨');
-  selection.clear();
-  rangeStart = null;
-  updateBulkBar();
-  applySelectionClasses();
-}
-async function bulkConfirm() {
-  const targets = [];
-  for (const key of selection) {
-    const section = key.slice(0, key.indexOf(':'));
-    const offset = parseInt(key.slice(key.indexOf(':') + 1), 10);
-    const entry = (data[section] || []).find((x) => x.offset === offset);
-    if (entry && !currentFixed(section, entry) && !entry.confirmed) targets.push({ section, entry });
-  }
-  if (!targets.length) { toast('확정할 대상이 없습니다 (이미 수정됐거나 확정된 행 제외)'); return; }
-  const results = await Promise.all(targets.map(({ section, entry }) =>
-    fetch('/api/confirm', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ section, offset: entry.offset, confirmed: true }),
-    }).then((r) => r.json()).catch(() => ({ ok: false }))
-  ));
-  let done = 0;
-  results.forEach((res, i) => { if (res.ok) { targets[i].entry.confirmed = res.confirmed; done++; } });
-  selection.clear();
-  rangeStart = null;
-  updateBulkBar();
-  render();
-  toast(`${done}건 확정 처리됨${done < targets.length ? ` (${targets.length - done}건 실패)` : ''}`);
-}
-document.getElementById('bulkCopyJp').addEventListener('click', bulkCopyJp);
-document.getElementById('bulkConfirm').addEventListener('click', bulkConfirm);
-document.getElementById('bulkCancel').addEventListener('click', () => {
-  selection.clear();
-  rangeStart = null;
-  updateBulkBar();
-  applySelectionClasses();
-});
-
-const CONTEXT_INITIAL = 20;
-const CONTEXT_STEP = 10;
-const CTX_SCROLL_MARGIN = 80;
-let ctxLo = 0, ctxHi = -1;
-
-function ctxRowEl(i, isCurrent) {
-  const ent = data.dialogue[i];
-  const div = document.createElement('div');
-  div.className = 'ctx-row' + (isCurrent ? ' current' : '');
-  const off = document.createElement('div');
-  off.className = 'ctx-off';
-  off.textContent = ent.offset;
-  div.appendChild(off);
-  const kr = document.createElement('div');
-  kr.className = 'ctx-kr';
-  kr.textContent = ent.text;
-  div.appendChild(kr);
-  if (ent.fixed) {
-    const fx = document.createElement('div');
-    fx.className = 'ctx-fixed';
-    fx.textContent = ent.fixed;
-    div.appendChild(fx);
-  }
-  if (ent.jp) {
-    const jp = document.createElement('div');
-    jp.className = 'ctx-jp';
-    jp.textContent = ent.jp;
-    div.appendChild(jp);
-  }
-  return div;
+  updateSelection();
 }
 
-function ctxExtendUp(rows) {
-  if (ctxLo <= 0) return;
-  const newLo = Math.max(0, ctxLo - CONTEXT_STEP);
-  const frag = document.createDocumentFragment();
-  for (let i = newLo; i < ctxLo; i++) frag.appendChild(ctxRowEl(i, false));
-  const prevScrollHeight = rows.scrollHeight;
-  rows.prepend(frag);
-  rows.scrollTop += rows.scrollHeight - prevScrollHeight;
-  ctxLo = newLo;
-}
-
-function ctxExtendDown(rows) {
-  if (ctxHi >= data.dialogue.length - 1) return;
-  const newHi = Math.min(data.dialogue.length - 1, ctxHi + CONTEXT_STEP);
-  const frag = document.createDocumentFragment();
-  for (let i = ctxHi + 1; i <= newHi; i++) frag.appendChild(ctxRowEl(i, false));
-  rows.appendChild(frag);
-  ctxHi = newHi;
-}
-
-function onContextScroll() {
-  const rows = document.getElementById('ctxRows');
-  if (rows.scrollTop < CTX_SCROLL_MARGIN) ctxExtendUp(rows);
-  else if (rows.scrollHeight - (rows.scrollTop + rows.clientHeight) < CTX_SCROLL_MARGIN) ctxExtendDown(rows);
-}
-
-function showContext(e) {
-  const idx = dialogueIndexByOffset.get(e.offset);
-  if (idx === undefined) return;
-  const panel = document.getElementById('contextPanel');
-  const rows = document.getElementById('ctxRows');
-  rows.innerHTML = '';
-  ctxLo = Math.max(0, idx - CONTEXT_INITIAL);
-  ctxHi = Math.min(data.dialogue.length - 1, idx + CONTEXT_INITIAL);
-  for (let i = ctxLo; i <= ctxHi; i++) rows.appendChild(ctxRowEl(i, i === idx));
-  panel.classList.add('open');
-  document.body.classList.add('ctx-open');
-  if (rows.scrollHeight <= rows.clientHeight) {
-    if (ctxLo > 0) ctxExtendUp(rows);
-    if (ctxHi < data.dialogue.length - 1) ctxExtendDown(rows);
-  }
-  const current = rows.querySelector('.ctx-row.current');
-  if (current) current.scrollIntoView({ block: 'center' });
-}
-
-function render() {
-  renderTabs();
-  renderFilterSelect();
-  const rows = filteredRows();
-  const tbody = document.getElementById('tbody');
-  tbody.innerHTML = '';
-  const frag = document.createDocumentFragment();
-  for (let i = 0; i < rows.length; i++) frag.appendChild(renderRow(rows[i], i));
-  tbody.appendChild(frag);
-  recomputeUnreviewed();
-  updateStats();
-
-  const q = document.getElementById('searchBox').value; // trim() 금지 — 의미 있는 전각 공백(U+3000)까지 지운다
-  const exactMatch = document.getElementById('filterExact').checked;
-  const fillBar = document.getElementById('fillBar');
-  if (exactMatch && q && rows.length > 0) {
-    document.getElementById('fillInfo').textContent = rows.length + '건';
-    fillBar.style.display = 'flex';
-  } else {
-    fillBar.style.display = 'none';
-  }
+function bulkCopy(textOf, label) {
+  const texts = rows.filter((e) => selection.has(e.key)).map(textOf);
+  navigator.clipboard.writeText(texts.join('\n'));
+  showToast(`${texts.length}건 ${label} 복사됨`, 'ok');
+  clearSelection();
 }
 
 function applyFill() {
-  const input = document.getElementById('fillInput');
-  if (GAME_FORM_RE.test(input.value)) input.value = toGameForm(input.value);
-  const val = input.value;
+  const val = toGameForm($('fillInput').value);
+  $('fillInput').value = val;
   if (!val) return;
-  const rows = filteredRows();
-  for (const e of rows) {
-    const k = keyOf(curSection, e);
-    if (val === (e.fixed || '')) delete modified[k];
-    else modified[k] = val;
-  }
-  render();
-  updateSaveBtn();
-  toast(rows.length + '건에 적용됨 (저장은 별도)');
+  for (const e of filteredRows) setKr(e, val);
+  updateStatus();
+  scheduleReviewRefresh();
+  showToast(`${filteredRows.length}건에 적용됨 — 저장은 따로`, 'ok');
 }
 
-const lineCap = 24;
+$('tbody').addEventListener('mousedown', (ev) => {
+  const box = ev.target.closest('div.kr-input');
+  if (!box || ev.button !== 0) return;
+  ev.preventDefault();
+  const at = document.caretRangeFromPoint(ev.clientX, ev.clientY);
+  const inside = at && at.startContainer.parentNode === box;
+  editRow(box.closest('tr'), inside ? at.startOffset : undefined);
+});
 
-function tableUnitOf(e) {
-  if (curSection !== 'dialogue' || e.table == null) return null;
-  const D = data.dialogue;
-  let i = dialogueIndexByOffset.get(e.offset);
-  if (i == null) return null;
-  while (i > 0 && !D[i].tableStart && D[i - 1].table === e.table) i--;
-  const unit = [];
-  for (let j = i; j < D.length && D[j].table === e.table; j++) {
-    if (j > i && D[j].tableStart) break;
-    unit.push(D[j]);
+$('tbody').addEventListener('click', (ev) => {
+  const text = ev.target.closest('.jp-text, .official');
+  if (text) {
+    navigator.clipboard.writeText(text.textContent);
+    text.classList.add('copied');
+    setTimeout(() => text.classList.remove('copied'), 600);
+    return;
   }
-  return unit;
+  if (!ev.target.closest('td.type')) return;
+  const key = ev.target.closest('tr').dataset.key;
+  selectRange(filteredRows.findIndex((e) => e.key === key));
+});
+
+$('tbody').addEventListener('input', (ev) => {
+  const ta = ev.target;
+  if (GAME_FORM_RE.test(ta.value)) {
+    const [s, en] = [ta.selectionStart, ta.selectionEnd];
+    ta.value = toGameForm(ta.value);
+    ta.setSelectionRange(s, en);
+  }
+  setKr(rowByKey.get(ta.closest('tr').dataset.key), ta.value);
+  updateStatus();
+  scheduleReviewRefresh();
+});
+
+$('tbody').addEventListener('focusout', (ev) => {
+  const val = inputKr(rowByKey.get(ev.target.closest('tr').dataset.key));
+  if (ev.target.value !== val) ev.target.value = val;
+});
+
+$('tbody').addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Enter' || ev.isComposing) return;
+  ev.preventDefault();
+  const next = ev.target.closest('tr').nextElementSibling;
+  if (!next) return;
+  editRow(next).select();
+  next.scrollIntoView({ block: 'nearest' });
+});
+
+$('saveBtn').addEventListener('click', save);
+$('jumpEditBtn').addEventListener('click', jumpToLastEdit);
+bindPipeline('buildBtn', '/api/build', '빌드');
+bindPipeline('bundleBtn', '/api/bundle', '번들');
+bindPipeline('deployBtn', '/api/deploy', '배포');
+$('overPrev').addEventListener('click', () => gotoProblem(-1));
+$('overNext').addEventListener('click', () => gotoProblem(1));
+$('fillApply').addEventListener('click', applyFill);
+$('bulkCopyJp').addEventListener('click', () => bulkCopy((e) => e.jp || '', 'JP'));
+$('bulkCopyKr').addEventListener('click', () => bulkCopy((e) => trimPad(currentKr(e)), 'KR'));
+$('bulkCancel').addEventListener('click', clearSelection);
+$('filterType').addEventListener('change', render);
+$('filterExact').addEventListener('change', render);
+
+let searchTimer = null;
+$('searchBox').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 130);
+});
+
+document.addEventListener('keydown', (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.code === 'KeyS') { ev.preventDefault(); save(); return; }
+  if (ev.ctrlKey && !ev.metaKey && ev.code === 'KeyD') { ev.preventDefault(); jumpToLastEdit(); return; }
+  if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA') return;
+  if (ev.key === '[') { ev.preventDefault(); gotoProblem(-1); }
+  if (ev.key === ']') { ev.preventDefault(); gotoProblem(1); }
+});
+
+window.addEventListener('beforeunload', (ev) => {
+  if (hasUnsaved()) { ev.preventDefault(); ev.returnValue = ''; }
+});
+
+const topbar = document.querySelector('.topbar');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--topbar-h', `${topbar.offsetHeight}px`);
+  document.documentElement.style.setProperty('--rv-top', `${topbar.offsetHeight}px`);
+}).observe(topbar);
+
+const REVIEW_GRADES = ['상', '중', '하'];
+let reviewItems = [];
+let reviewOpen = false;
+let reviewActive = -1;
+let reviewTimer = null;
+
+function stripTicks(s) { return (s || '').replace(/`/g, ''); }
+
+function reviewState(it) {
+  if (it.result) return it.result.startsWith('기각') ? '기각' : '반영';
+  const pieces = stripTicks(it.current).split(' / ');
+  if (pieces.length !== it.keys.length) return '';
+  const changed = it.keys.some((k, i) => rowByKey.has(k) && trimPad(currentKr(rowByKey.get(k))) !== trimPad(pieces[i]));
+  return changed ? '반영' : '';
 }
 
-function unitLenState(section, unit, override) {
-  const valOf = (x) => (override && x.offset === override.offset ? override.value : currentFixed(section, x)) || x.text;
-  let need = 0, got = 0, overCap = false, touched = false;
-  for (const x of unit) {
-    need += x.length;
-    const v = valOf(x);
-    got += byteLen(v);
-    if (capByteLen(v) > lineCap) overCap = true;
-    if (override && x.offset === override.offset ? override.value : currentFixed(section, x)) touched = true;
-  }
-  return { need, got, overCap, touched, ok: got === need };
-}
-
-function lenCellState(section, e, fixed) {
-  const unit = tableUnitOf(e);
-  if (unit) {
-    if (e.offset !== unit[unit.length - 1].offset) return { text: '', cls: 'empty' };
-    const st = unitLenState(section, unit, null);
-    if (!st.touched) return { text: `${st.need}`, cls: 'empty' };
-    const cls = !st.ok ? 'bad' : (st.overCap ? 'warn' : 'ok');
-    return { text: `${st.got}/${st.need}`, cls };
-  }
-  const n = need(section, e);
-  if (!fixed) return { text: `${n}`, cls: 'empty' };
-  const got = byteLen(fixed);
-  const v = validity(section, got, n);
-  return { text: `${got}/${n}`, cls: v === 'ok' ? 'ok' : 'bad' };
-}
-
-function renderRow(e, idx) {
-  const tr = document.createElement('tr');
-  tr.dataset.offset = e.offset;
-  const k = keyOf(curSection, e);
-  tr.dataset.key = k;
-  if (selection.has(k)) tr.classList.add('row-selected');
-  if (rangeStart !== null && idx === rangeStart) tr.classList.add('range-start');
-  if (hasSaveFailure(curSection, e.offset)) tr.classList.add('save-failed');
-
-  const tdOff = document.createElement('td');
-  tdOff.className = 'off';
-  const offRow = document.createElement('div');
-  offRow.className = 'off-row';
-  const offText = document.createElement('span');
-  offText.textContent = e.offset;
-  offRow.appendChild(offText);
-  if (curSection === 'dialogue') {
-    const bmBtn = document.createElement('button');
-    bmBtn.className = 'bookmark-btn' + (bookmarkOffset === e.offset ? ' active' : '');
-    bmBtn.textContent = '🔖';
-    bmBtn.title = '책갈피로 지정';
-    bmBtn.onclick = async () => {
-      try {
-        await fetch('/api/bookmark', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ offset: e.offset }),
-        });
-        document.querySelectorAll('.bookmark-btn.active').forEach((b) => b.classList.remove('active'));
-        bmBtn.classList.add('active');
-        bookmarkOffset = e.offset;
-        toast('책갈피 지정: ' + e.offset);
-      } catch (err) { toast('책갈피 저장 실패: ' + err); }
-    };
-    offRow.appendChild(bmBtn);
-  }
-  tdOff.appendChild(offRow);
-
-  const tdOrig = document.createElement('td');
-  tdOrig.className = 'orig';
-  const origText = document.createElement('div');
-  origText.textContent = e.text;
-  origText.title = '클릭하여 복사';
-  origText.onclick = () => {
-    navigator.clipboard && navigator.clipboard.writeText(e.text);
-    tdOrig.classList.add('copied');
-    setTimeout(() => tdOrig.classList.remove('copied'), 600);
+function reviewDiff(a, b) {
+  const x = [...a], y = [...b];
+  let p = 0;
+  while (p < x.length && p < y.length && x[p] === y[p]) p++;
+  let q = 0;
+  while (q < x.length - p && q < y.length - p && x[x.length - 1 - q] === y[y.length - 1 - q]) q++;
+  const part = (arr, tag) => {
+    const mid = arr.slice(p, arr.length - q).join('');
+    return escHtml(arr.slice(0, p).join('')) + (mid ? `<${tag}>${escHtml(mid)}</${tag}>` : '') + escHtml(arr.slice(arr.length - q).join(''));
   };
-  tdOrig.appendChild(origText);
+  return [part(x, 'del'), part(y, 'ins')];
+}
 
-  if (curSection === 'dialogue' && e.jp) {
-    const jpDiv = document.createElement('div');
-    jpDiv.className = 'jp-text';
-    jpDiv.textContent = e.jp;
-    jpDiv.title = '클릭하여 복사';
-    jpDiv.onclick = () => {
-      navigator.clipboard && navigator.clipboard.writeText(e.jp);
-      jpDiv.classList.add('copied');
-      setTimeout(() => jpDiv.classList.remove('copied'), 600);
-    };
-    tdOrig.appendChild(jpDiv);
+function reviewPair(cur, sug) {
+  const cs = stripTicks(cur).split(' / '), ss = stripTicks(sug).split(' / ');
+  if (!sug || cs.length !== ss.length) return [escHtml(stripTicks(cur)), escHtml(stripTicks(sug))];
+  const pairs = cs.map((c, i) => reviewDiff(c, ss[i]));
+  return [pairs.map((x) => x[0]).join(' / '), pairs.map((x) => x[1]).join(' / ')];
+}
+
+function reviewVisible() {
+  const grades = REVIEW_GRADES.filter((g) => $(`reviewG${g}`).checked);
+  return reviewItems.map((it, idx) => ({ it, idx })).filter((x) => grades.includes(x.it.grade));
+}
+
+function updateReviewCounts() {
+  for (const g of REVIEW_GRADES) {
+    $(`reviewN${g}`).textContent = reviewItems.filter((it) => it.grade === g && !reviewState(it)).length || '';
   }
-
-  const notesWrap = document.createElement('div');
-  tdOrig.appendChild(notesWrap);
-  function syncNotes() {
-    const notes = annotationsFor(e);
-    notesWrap.textContent = '';
-    for (const n of notes) {
-      const div = document.createElement('div');
-      div.className = 'row-note ' + n.cls;
-      const label = document.createElement('b');
-      label.textContent = `[${n.label}] `;
-      div.appendChild(label);
-      div.appendChild(document.createTextNode(n.text));
-      notesWrap.appendChild(div);
-    }
-  }
-  syncNotes();
-
-  const tdFixed = document.createElement('td');
-  tdFixed.className = 'fixed-cell';
-  const inner = document.createElement('div');
-  inner.className = 'fixed-inner';
-
-  const tdLen = document.createElement('td');
-  tdLen.className = 'len';
-
-  const curVal = () => (k in modified ? modified[k] : (e.fixed || ''));
-  const isInvalid = (v) => {
-    if (e.table != null) {
-      const unit = tableUnitOf(e);
-      if (!unit) return false;
-      return !unitLenState(curSection, unit, { offset: e.offset, value: v }).ok;
-    }
-    return !!(v && validity(curSection, byteLen(v), need(curSection, e)) !== 'ok');
-  };
-  const isOverCap = (v) => e.table != null && capByteLen(v) > lineCap;
-
-  function refreshLen() {
-    const st = lenCellState(curSection, e, curVal());
-    tdLen.textContent = st.text;
-    tdLen.className = 'len ' + st.cls;
-    const unit = tableUnitOf(e);
-    if (!unit) return;
-    const bad = !unitLenState(curSection, unit, { offset: e.offset, value: curVal() }).ok;
-    for (const sib of unit) {
-      if (sib.offset === e.offset) continue;
-      const row = document.querySelector(`#tbody tr[data-offset="${sib.offset}"]`);
-      if (!row) continue;
-      const cell = row.querySelector('.len');
-      if (cell) {
-        const s = lenCellState(curSection, sib, currentFixed(curSection, sib));
-        cell.textContent = s.text;
-        cell.className = 'len ' + s.cls;
-      }
-      const box = row.querySelector('.kr-input') || row.querySelector('.kr-display');
-      if (box) box.classList.toggle('invalid', bad);
-    }
-  }
-
-  const confirmBtn = document.createElement('button');
-  confirmBtn.className = 'confirm-btn';
-  function syncConfirmUI() {
-    tr.classList.toggle('confirmed', !!e.confirmed);
-    confirmBtn.textContent = e.confirmed ? '취소' : '확정';
-    confirmBtn.style.display = curVal() ? 'none' : '';
-  }
-  confirmBtn.addEventListener('click', async () => {
-    const next = !e.confirmed;
-    confirmBtn.disabled = true;
-    try {
-      const res = await fetch('/api/confirm', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ section: curSection, offset: e.offset, confirmed: next }),
-      }).then((r) => r.json());
-      if (res.ok) {
-        e.confirmed = res.confirmed;
-        syncConfirmUI();
-        syncNotes();
-        dropRowIfFiltered(tr, e);
-        scheduleStatsUpdate();
-      }
-      else toast('확정 실패');
-    } catch (err) { toast('확정 실패: ' + err); }
-    confirmBtn.disabled = false;
-  });
-
-  const display = document.createElement('div');
-  display.className = 'kr-display';
-  function paintDisplay() {
-    const v = curVal();
-    display.textContent = v || e.text;
-    display.classList.toggle('placeholder', !v);
-    display.classList.toggle('modified', k in modified);
-    display.classList.toggle('invalid', isInvalid(v));
-    display.classList.toggle('warn', isOverCap(v));
-  }
-  paintDisplay();
-  // click이 아니라 mousedown + preventDefault — 글자가 먼저 선택되지 않게
-  display.addEventListener('mousedown', (ev) => { ev.preventDefault(); tr._edit(); });
-
-  tr._edit = function upgradeToTextarea() {
-    let ta = inner.querySelector('.kr-input');
-    if (!ta) {
-      ta = document.createElement('textarea');
-      ta.className = 'kr-input' + (k in modified ? ' modified' : '') + (isInvalid(curVal()) ? ' invalid' : '') + (isOverCap(curVal()) ? ' warn' : '');
-      ta.rows = 1;
-      ta.value = curVal();
-      ta.placeholder = e.text;
-      ta.dataset.key = k;
-      ta.addEventListener('focus', () => { if (curSection === 'dialogue' && ctxAutoShow) showContext(e); });
-      ta.addEventListener('input', () => {
-        if (GAME_FORM_RE.test(ta.value)) {
-          const s = ta.selectionStart, en = ta.selectionEnd;
-          ta.value = toGameForm(ta.value);
-          ta.setSelectionRange(s, en);
-        }
-        const v = ta.value;
-        if (v === (e.fixed || '')) { delete modified[k]; ta.classList.remove('modified'); }
-        else { modified[k] = v; ta.classList.add('modified'); }
-        ta.classList.remove('saved');
-        ta.classList.toggle('invalid', isInvalid(v));
-        ta.classList.toggle('warn', isOverCap(v));
-        refreshLen();
-        syncConfirmUI();
-        syncNotes();
-        updateSaveBtn();
-        scheduleStatsUpdate();
-      });
-      ta.addEventListener('blur', () => { dropRowIfFiltered(tr, e); scheduleStatsUpdate(); });
-      inner.replaceChild(ta, display);
-    }
-    ta.focus();
-    const n = ta.value.length;
-    ta.setSelectionRange(n, n);
-  };
-
-  inner.append(display, confirmBtn);
-  refreshLen();
-  syncConfirmUI();
-  tdFixed.appendChild(inner);
-  tr.append(tdOff, tdOrig, tdFixed, tdLen);
-  return tr;
+  const vis = reviewVisible();
+  const pending = vis.filter((x) => !reviewState(x.it)).length;
+  $('reviewBadge').textContent = pending || '';
+  $('reviewNext').disabled = !pending;
+  $('reviewCount').textContent = `처리 ${vis.length - pending}/${vis.length}`;
 }
 
-function recomputeUnreviewed() {
-  unreviewedOffsets = filteredRows()
-    .filter((e) => isUnreviewed(curSection, e, currentFixed(curSection, e)))
-    .map((e) => e.offset);
-  const nav = document.getElementById('unrevNav');
-  if (unreviewedOffsets.length) {
-    document.getElementById('unrevCount').textContent = unreviewedOffsets.length + '건 ';
-    nav.style.display = 'inline-flex';
-    if (unreviewedIdx >= unreviewedOffsets.length) unreviewedIdx = unreviewedOffsets.length - 1;
-  } else {
-    nav.style.display = 'none';
-    unreviewedIdx = -1;
-  }
+function reviewCard(it, idx) {
+  const st = reviewState(it);
+  const jumps = it.keys.length > 1
+    ? it.keys.map((k, i) => `<button class="rv-jump" data-k="${i}">${i + 1}</button>`).join('') : '';
+  const skipped = it.result === '기각';
+  const skip = !st || skipped
+    ? `<button class="rv-skip${skipped ? ' on' : ''}" title="${skipped ? '넘김 취소' : '고치지 않고 넘기기 (검토 문서에 기각으로 기록)'}">넘김</button>` : '';
+  const label = st && !skipped ? `<span class="${st === '기각' ? 'rv-rej' : 'rv-done'}">${st}</span>` : '';
+  const [curHtml, sugHtml] = reviewPair(it.current, it.suggestion);
+  const loc = escHtml(it.loc);
+  return `<div class="rv-card g-${it.grade}${st ? ' done' : ''}${idx === reviewActive ? ' active' : ''}${it.keys.length ? '' : ' nokey'}" data-idx="${idx}">
+<div class="rv-head"><span class="rv-grade g-${it.grade}">${it.grade}</span><span class="rv-loc" title="${loc}">${loc}</span><span class="rv-sp">${escHtml(stripTicks(it.speaker))}</span><span class="rv-tail">${label}${jumps}${skip}</span></div>
+<div class="rv-line"><span class="rv-lbl">현재</span><span>${curHtml}</span></div>
+${it.suggestion ? `<div class="rv-line"><span class="rv-lbl">제안</span><span>${sugHtml}</span></div>` : ''}
+${it.basis ? `<div class="rv-basis">${escHtml(stripTicks(it.basis))}</div>` : ''}
+</div>`;
 }
 
-function hasSaveFailure(section, offset) {
-  return saveFailures.some((f) => f.section === section && f.offset === offset);
+function renderReview() {
+  updateReviewCounts();
+  if (!reviewOpen) return;
+  const hideDone = $('reviewHideDone').checked;
+  $('reviewList').innerHTML = reviewVisible()
+    .filter(({ it, idx }) => !hideDone || idx === reviewActive || !reviewState(it))
+    .map(({ it, idx }) => reviewCard(it, idx)).join('') || '<div class="rv-empty">표시할 지적이 없습니다</div>';
 }
 
-function refreshSaveFailureNav() {
-  const nav = document.getElementById('failNav');
-  if (!saveFailures.length) { nav.style.display = 'none'; saveFailureIdx = -1; return; }
-  document.getElementById('failCount').textContent = `저장 실패 ${saveFailures.length}건 `;
-  nav.style.display = 'inline-flex';
-  if (saveFailureIdx >= saveFailures.length) saveFailureIdx = saveFailures.length - 1;
+function scheduleReviewRefresh() {
+  clearTimeout(reviewTimer);
+  reviewTimer = setTimeout(renderReview, 300);
 }
 
-function gotoSaveFailure(delta) {
-  if (!saveFailures.length) return;
-  saveFailureIdx = (saveFailureIdx + delta + saveFailures.length) % saveFailures.length;
-  const f = saveFailures[saveFailureIdx];
-  if (curSection !== f.section) {
-    curSection = f.section;
-    selection.clear();
-    rangeStart = null;
-    updateBulkBar();
-    renderTabs();
-    render();
-  }
-  const tr = document.querySelector(`#tbody tr[data-offset="${f.offset}"]`);
-  if (!tr) { toast(`${f.offset} 행을 찾지 못했습니다`); return; }
-  document.querySelectorAll('tr.unrev-focus').forEach((r) => r.classList.remove('unrev-focus'));
-  tr.classList.add('unrev-focus');
-  tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  if (tr._edit) tr._edit();
-  toast(`${saveFailureIdx + 1}/${saveFailures.length} · ${f.offset} — ${f.error}`);
+function reviewActivate(idx, k) {
+  const it = reviewItems[idx];
+  if (!it.keys.length) return;
+  reviewActive = idx;
+  renderReview();
+  document.querySelector(`#reviewList .rv-card[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' });
+  if (!gotoRow(it.keys[k], 'review-focus')) showToast('해당 행을 찾을 수 없습니다', 'err');
 }
 
-function gotoUnreviewed(delta) {
-  if (!unreviewedOffsets.length) return;
-  unreviewedIdx = (unreviewedIdx + delta + unreviewedOffsets.length) % unreviewedOffsets.length;
-  const tr = document.querySelector(`#tbody tr[data-offset="${unreviewedOffsets[unreviewedIdx]}"]`);
-  if (!tr) return;
-  document.querySelectorAll('tr.unrev-focus').forEach((r) => r.classList.remove('unrev-focus'));
-  tr.classList.add('unrev-focus');
-  tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  if (tr._edit) tr._edit();
+function reviewNextPending() {
+  const pend = reviewVisible().filter((x) => x.it.keys.length && !reviewState(x.it)).map((x) => x.idx);
+  if (pend.length) reviewActivate(pend.find((i) => i > reviewActive) ?? pend[0], 0);
 }
 
-function countModifiedAll() { return Object.keys(modified).length; }
-function updateSaveBtn() {
-  document.getElementById('saveBtn').disabled = countModifiedAll() === 0;
-}
-
-function updateStats() {
-  let total = 0, done = 0;
-  for (const key of new Set(SECTIONS.map((s) => s.key))) {
-    for (const e of (data[key] || [])) {
-      total++;
-      if (currentFixed(key, e) || e.confirmed) done++;
-    }
-  }
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  document.getElementById('statsText').textContent = `${done} / ${total} (${pct}%)`;
-  const circ = 2 * Math.PI * 14;
-  document.getElementById('donutArc').setAttribute('stroke-dasharray', `${(circ * done / (total || 1)).toFixed(1)} ${circ.toFixed(1)}`);
-}
-
-function updateStickyOffset() {
-  const h = document.querySelector('.topbar').offsetHeight;
-  document.documentElement.style.setProperty('--topbar-h', h + 'px');
-}
-new ResizeObserver(updateStickyOffset).observe(document.querySelector('.topbar'));
-
-async function saveAll() {
-  const keys = Object.keys(modified);
-  if (!keys.length) return;
-  const btn = document.getElementById('saveBtn');
-  btn.disabled = true; btn.textContent = '저장 중...';
-  const edits = keys.map((k) => {
-    const [section, offStr] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
-    return { key: k, section, offset: parseInt(offStr, 10), fixed: modified[k] };
-  });
-  let result;
+async function reviewSkip(idx) {
+  const it = reviewItems[idx];
   try {
-    result = await fetch('/api/save', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ edits }),
-    }).then((r) => r.json());
+    const { loc, current, suggestion } = it;
+    const r = await post('/api/review-skip', { loc, current, suggestion, skip: it.result !== '기각' });
+    if (!r.ok) { showToast(r.message, 'err'); return; }
+    it.result = r.result;
+    reviewActive = idx;
+    renderReview();
   } catch (err) {
-    btn.textContent = '저장'; btn.disabled = false;
-    toast('저장 실패: ' + err); return;
-  }
-  let saved = 0;
-  saveFailures = [];
-  for (const [k, res] of Object.entries(result.results || {})) {
-    const section = k.slice(0, k.indexOf(':'));
-    const offset = parseInt(k.slice(k.indexOf(':') + 1), 10);
-    if (res.ok) {
-      saved++;
-      const entry = (data[section] || []).find((e) => e.offset === offset);
-      if (entry) entry.fixed = res.fixed;
-      delete modified[k];
-    } else {
-      saveFailures.push({ key: k, section, offset, error: res.error || '알 수 없는 오류' });
-    }
-  }
-  saveFailures.sort((a, b) => (a.section === b.section ? a.offset - b.offset : a.section < b.section ? -1 : 1));
-  saveFailureIdx = -1;
-  btn.textContent = '저장';
-  updateSaveBtn();
-  refreshSaveFailureNav();
-  render();
-  if (saveFailures.length) {
-    gotoSaveFailure(1);
-  } else {
-    toast(`${saved}건 저장했습니다.`);
+    showToast(`넘김 실패: ${err.message}`, 'err');
   }
 }
 
-async function buildAndInject() {
-  if (Object.keys(modified).length) {
-    toast('미저장 변경이 있습니다 — 저장 후 빌드하세요');
-    return;
-  }
-  const btn = document.getElementById('buildInjectBtn');
-  btn.disabled = true; btn.textContent = '빌드 및 삽입 중...';
-  let result;
-  try {
-    result = await fetch('/api/build-inject', { method: 'POST' }).then((r) => r.json());
-  } catch (err) {
-    btn.disabled = false; btn.textContent = '빌드 및 삽입';
-    toast('빌드 및 삽입 실패: ' + err);
-    return;
-  }
-  btn.disabled = false; btn.textContent = '빌드 및 삽입';
-  toast(result.message);
+function toggleReview(open) {
+  reviewOpen = open;
+  $('reviewPanel').classList.toggle('open', open);
+  $('reviewBtn').classList.toggle('active', open);
+  renderReview();
 }
 
-async function deploy() {
-  const btn = document.getElementById('deployBtn');
-  btn.disabled = true; btn.textContent = '배포 중...';
-  let result;
-  try {
-    result = await fetch('/api/deploy', { method: 'POST' }).then((r) => r.json());
-  } catch (err) {
-    btn.disabled = false; btn.textContent = '배포';
-    toast('배포 실패: ' + err);
-    return;
-  }
-  btn.disabled = false; btn.textContent = '배포';
-  toast(result.message);
+async function loadReview() {
+  reviewItems = (await fetch('/api/review').then((r) => r.json())).items;
+  if (!reviewItems.length) return;
+  $('reviewBtn').style.display = '';
+  updateReviewCounts();
 }
 
-document.getElementById('saveBtn').addEventListener('click', saveAll);
-document.getElementById('buildInjectBtn').addEventListener('click', buildAndInject);
-document.getElementById('deployBtn').addEventListener('click', deploy);
-document.getElementById('searchBox').addEventListener('input', debounce(render, 150));
-document.getElementById('filterExact').addEventListener('change', render);
-document.getElementById('fillApply').addEventListener('click', applyFill);
-document.getElementById('fillInput').addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter') applyFill();
-});
-document.getElementById('filterUnreviewed').addEventListener('change', render);
-document.getElementById('filterSelect').addEventListener('change', render);
-document.getElementById('jumpBtn').addEventListener('click', () => {
-  const v = document.getElementById('jumpBox').value.trim();
-  const n = parseInt(v, 10);
-  if (!Number.isFinite(n)) { toast('숫자 오프셋을 입력하세요'); return; }
-  jumpToOffset(n);
-});
-document.getElementById('jumpBox').addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter') document.getElementById('jumpBtn').click();
-});
-document.getElementById('bookmarkBtn').addEventListener('click', () => {
-  if (bookmarkOffset === null) { toast('저장된 책갈피가 없습니다'); return; }
-  jumpToOffset(bookmarkOffset);
-});
-document.getElementById('unrevPrev').addEventListener('click', () => gotoUnreviewed(-1));
-document.getElementById('unrevNext').addEventListener('click', () => gotoUnreviewed(1));
-document.getElementById('failPrev').addEventListener('click', () => gotoSaveFailure(-1));
-document.getElementById('failNext').addEventListener('click', () => gotoSaveFailure(1));
-
-const PAGE_SCROLL_KEYS = new Set(['Home', 'End', 'PageUp', 'PageDown']);
-document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); saveAll(); }
-  if (PAGE_SCROLL_KEYS.has(e.code)) {
-    const tag = document.activeElement && document.activeElement.tagName;
-    if (tag !== 'TEXTAREA' && tag !== 'INPUT') e.preventDefault();
-  }
-});
-window.addEventListener('beforeunload', (e) => {
-  if (countModifiedAll() > 0) { e.preventDefault(); e.returnValue = ''; }
+$('reviewBtn').addEventListener('click', () => toggleReview(!reviewOpen));
+$('reviewClose').addEventListener('click', () => toggleReview(false));
+$('reviewNext').addEventListener('click', reviewNextPending);
+for (const id of [...REVIEW_GRADES.map((g) => `reviewG${g}`), 'reviewHideDone']) {
+  $(id).addEventListener('change', renderReview);
+}
+$('reviewList').addEventListener('click', (ev) => {
+  const card = ev.target.closest('.rv-card');
+  if (!card) return;
+  const idx = +card.dataset.idx;
+  if (ev.target.closest('.rv-skip')) { reviewSkip(idx); return; }
+  const jump = ev.target.closest('.rv-jump');
+  reviewActivate(idx, jump ? +jump.dataset.k : 0);
 });
 
-document.getElementById('ctxClose').addEventListener('click', () => {
-  document.getElementById('contextPanel').classList.remove('open');
-  document.body.classList.remove('ctx-open');
-});
-document.getElementById('ctxRows').addEventListener('scroll', onContextScroll);
-
-const ctxAutoToggle = document.getElementById('ctxAutoToggle');
-ctxAutoToggle.checked = ctxAutoShow;
-ctxAutoToggle.addEventListener('change', () => {
-  ctxAutoShow = ctxAutoToggle.checked;
-  localStorage.setItem('suikoCtxAuto', ctxAutoShow ? '1' : '0');
-  if (!ctxAutoShow) {
-    document.getElementById('contextPanel').classList.remove('open');
-    document.body.classList.remove('ctx-open');
-    return;
-  }
-  const active = document.activeElement;
-  if (active && active.classList && active.classList.contains('kr-input') && curSection === 'dialogue') {
-    const offset = parseInt(active.dataset.key.split(':')[1], 10);
-    const idx = dialogueIndexByOffset.get(offset);
-    if (idx !== undefined) showContext(data.dialogue[idx]);
-  }
-});
-
-load();
+load().then(loadReview).catch((err) => showToast(`불러오기 실패: ${err.message}`, 'err'));
 </script>
 </body>
 </html>

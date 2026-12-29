@@ -4,7 +4,6 @@ dist/
 original/
 .vendor-tmp/
 kr-patch/build/
-kr-patch/translation/bookmark.json
 docs/probe/
 docs/probe.html
 docs/probe-jp.html

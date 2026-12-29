@@ -32,14 +32,14 @@ function mergeReview(oldEntries, newEntries, label, keyOf = (e) => `${e.offset}:
   if (!oldEntries) return newEntries;
   const oldByKey = new Map();
   for (const e of oldEntries) {
-    if (e.fixed || e.confirmed || e.jp) oldByKey.set(keyOf(e), { fixed: e.fixed || '', confirmed: !!e.confirmed, jp: e.jp || '', jpOffset: e.jpOffset != null ? e.jpOffset : null });
+    if (e.fixed || e.jp) oldByKey.set(keyOf(e), { fixed: e.fixed || '', jp: e.jp || '', jpOffset: e.jpOffset != null ? e.jpOffset : null });
   }
   const matchedKeys = new Set();
   const merged = newEntries.map((e) => {
     const key = keyOf(e);
     const prev = oldByKey.get(key);
     if (prev !== undefined) matchedKeys.add(key);
-    return { ...e, fixed: (prev && prev.fixed) || '', confirmed: !!(prev && prev.confirmed), jp: (prev && prev.jp) || '', jpOffset: (prev && prev.jpOffset) != null ? prev.jpOffset : null };
+    return { ...e, fixed: (prev && prev.fixed) || '', jp: (prev && prev.jp) || '', jpOffset: (prev && prev.jpOffset) != null ? prev.jpOffset : null };
   });
   const orphaned = [...oldByKey.keys()].filter((k) => !matchedKeys.has(k));
   if (orphaned.length) {
@@ -49,7 +49,7 @@ function mergeReview(oldEntries, newEntries, label, keyOf = (e) => `${e.offset}:
     );
     for (const k of orphaned.slice(0, 20)) {
       const old = oldEntries.find((e) => keyOf(e) === k);
-      console.warn(`  key=${k} fixed=${JSON.stringify(old.fixed)} confirmed=${!!old.confirmed}`);
+      console.warn(`  key=${k} fixed=${JSON.stringify(old.fixed)}`);
     }
     if (orphaned.length > 20) console.warn(`  ... and ${orphaned.length - 20} more`);
     console.warn('Resolve these by hand (re-apply at its new offset) before proceeding.\n');
@@ -94,8 +94,8 @@ const mergedLabels = mergeReview(existing && existing.labels, labels, 'labels');
 const translation = {
   source_file: path.basename(krExePath),
   source_md5: crypto.createHash('md5').update(krBuf).digest('hex'),
-  dialogue: mergedDialogue.map((e) => ({ offset: e.offset, length: e.length, text: e.text, fixed: e.fixed || '', confirmed: !!e.confirmed, jp: e.jp || '', jpOffset: e.jpOffset != null ? e.jpOffset : null })),
-  labels: mergedLabels.map((e) => ({ offset: e.offset, length: e.length, text: e.text, fixed: e.fixed || '', confirmed: !!e.confirmed })),
+  dialogue: mergedDialogue.map((e) => ({ offset: e.offset, length: e.length, text: e.text, fixed: e.fixed || '', jp: e.jp || '', jpOffset: e.jpOffset != null ? e.jpOffset : null })),
+  labels: mergedLabels.map((e) => ({ offset: e.offset, length: e.length, text: e.text, fixed: e.fixed || '' })),
 };
 fs.writeFileSync(outKrPath, JSON.stringify(translation, null, 2));
 console.log(`wrote ${path.relative(ROOT, outKrPath)}: dialogue=${dialogue.length}, labels=${labels.length} (round-trip OK)`);
