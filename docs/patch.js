@@ -110,4 +110,7 @@
     e.preventDefault();
     if (e.dataTransfer && e.dataTransfer.files.length) take(e.dataTransfer.files);
   });
+
+  var version = document.getElementById('version');
+  if (version) version.textContent = window.SITE_VERSION || '';
 })();

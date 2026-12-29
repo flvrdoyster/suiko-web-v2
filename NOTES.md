@@ -717,6 +717,8 @@ Win95 MIDI 매퍼는 "External MIDI Port"로 설정돼 있어야 한다. 이 값
 
 단일 소스는 `docs/version.js`의 `window.SITE_VERSION`이고 공용 `footer.js`가 푸터에 그린다. 배포할 때 이 값을 올리고 같은 이름의 git 태그를 단다. `package.json`의 `version`은 릴리스 버전과 무관하니 건드리지 않는다.
 
+패치 페이지(`docs/patch.html`)는 같은 값을 제목 옆과 푸터에 보여 준다. 버전을 올릴 때 이 페이지의 `패치 노트` 맨 위에 새 버전 항목을 쓰고, 직전 버전 항목은 `지난 버전 보기` 안의 맨 위로 옮긴다. 게임을 하는 사람에게 보이는 변경만 적는다.
+
 ### 7.2 검색 노출 (SEO)
 
 검색엔진은 서브도메인을 atah.io와 별개 사이트로 보므로 `docs/robots.txt`·`docs/sitemap.xml`을 따로 둔다.
