@@ -24,6 +24,7 @@ const HWANSE_TEXT = require('./hwanse-text.js');
 const HWANSE_NAMES = require('./hwanse-names.js');
 const F = require('../../src/fat16.js');
 
+const GULIMCHE_INDEX = 1;
 const PORT = parseInt(process.argv[2], 10) || 8182;
 
 function loadTranslation() {
@@ -206,6 +207,43 @@ function deploy() {
   return { ok: true, message: '배포 준비 완료 — docs/ 갱신, 커밋은 따로' };
 }
 
+function fixCmapEnd(cmap) {
+  for (let i = 0; i < cmap.readUInt16BE(2); i++) {
+    const sub = cmap.readUInt32BE(4 + 8 * i + 4);
+    if (cmap.readUInt16BE(sub) !== 4) continue;
+    const segX2 = cmap.readUInt16BE(sub + 6);
+    const last = sub + 16 + segX2 + segX2 - 2;
+    if (cmap.readUInt16BE(last) !== 0xFFFF) continue;
+    cmap.writeUInt16BE(1, last + segX2);
+    cmap.writeUInt16BE(0, last + 2 * segX2);
+  }
+  return cmap;
+}
+
+let gulimche = null;
+function loadGulimche() {
+  if (gulimche) return gulimche;
+  const view = F.openImage(new Uint8Array(zlib.gunzipSync(fs.readFileSync(DOCS_IMG))));
+  const entry = F.listDir(view, F.resolveDir(view, 'WINDOWS/FONTS')).find((e) => e.shortName.toUpperCase() === 'GULIM.TTC');
+  const ttc = Buffer.from(F.readFileEntry(view, entry));
+  const face = ttc.readUInt32BE(12 + 4 * GULIMCHE_INDEX);
+  const count = ttc.readUInt16BE(face + 4);
+  const head = Buffer.from(ttc.subarray(face, face + 12 + 16 * count));
+  const parts = [head];
+  let pos = head.length;
+  for (let i = 0; i < count; i++) {
+    const rec = 12 + 16 * i;
+    const start = head.readUInt32BE(rec + 8);
+    const size = head.readUInt32BE(rec + 12);
+    head.writeUInt32BE(pos, rec + 8);
+    const table = Buffer.from(ttc.subarray(start, start + size));
+    if (head.toString('latin1', rec, rec + 4) === 'cmap') fixCmapEnd(table);
+    parts.push(table, Buffer.alloc(-size & 3));
+    pos += size + (-size & 3);
+  }
+  return gulimche = Buffer.concat(parts);
+}
+
 function send(res, status, body, contentType) {
   res.writeHead(status, { 'Content-Type': contentType || 'application/json; charset=utf-8' });
   const raw = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -229,6 +267,7 @@ async function handle(req, res) {
 
     if (req.method === 'GET') {
       if (pathname === '/') return send(res, 200, fs.readFileSync(HTML_PATH), 'text/html; charset=utf-8');
+      if (pathname === '/gulimche.ttf') return send(res, 200, loadGulimche(), 'font/ttf');
       if (pathname === '/api/translation') return send(res, 200, loadTranslation());
       if (pathname === '/api/review') return send(res, 200, { items: loadReview() });
     }
