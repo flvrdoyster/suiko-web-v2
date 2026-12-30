@@ -10,6 +10,9 @@ const LOGFONT_TABLE = 0xac100;
 const LOGFONT_SIZE = 0x3c;
 const LOGFONT_COUNT = 5;
 const WEIGHT_OFFSET = 16;
+const NAME_OFFSET = 1125380;
+const NAME_OLD = Buffer.from('83658393837a815b', 'hex');
+const NAME_NEW = Buffer.from('8360815b837a815b', 'hex');
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -22,6 +25,10 @@ const dst = arg('dst', path.join(ROOT, 'kr-patch/build/jp/GENSE.EXE'));
 
 let buf = Buffer.from(fs.readFileSync(src));
 applySkillFixJp(buf);
+if (!buf.subarray(NAME_OFFSET, NAME_OFFSET + NAME_OLD.length).equals(NAME_OLD)) {
+  throw new Error(`name fix: unexpected bytes at ${NAME_OFFSET}`);
+}
+NAME_NEW.copy(buf, NAME_OFFSET);
 for (let i = 0; i < LOGFONT_COUNT; i++) {
   buf.writeInt32LE(weight, LOGFONT_TABLE + i * LOGFONT_SIZE + WEIGHT_OFFSET);
 }

@@ -699,7 +699,7 @@ Win95 MIDI 매퍼는 "External MIDI Port"로 설정돼 있어야 한다. 이 값
 
 **`kr-patch/tools/`**
 
-- `build-jp.js [--src] [--dst] [--weight]` — 일본판 `original/jp/GENSE.EXE`에 기술 창 수정(5.1 ①의 JP 프로파일)을 적용하고 LOGFONT 5개의 `lfWeight`(오프셋 0xAC100+슬롯×0x3C+16)를 지정값(기본 500)으로 바꿔 `kr-patch/build/jp/GENSE.EXE`를 쓴다.
+- `build-jp.js [--src] [--dst] [--weight]` — 일본판 `original/jp/GENSE.EXE`에 기술 창 수정(5.1 ①의 JP 프로파일)을 적용하고 LOGFONT 5개의 `lfWeight`(오프셋 0xAC100+슬롯×0x3C+16)를 지정값(기본 500)으로 바꿔 `kr-patch/build/jp/GENSE.EXE`를 쓴다. 원본에는 치호가 할 말의 이름 줄이 `テンホー`로 잘못 적힌 곳이 하나 있어(론이 부르는 일행에 텐호가 없고, 탕과 핀푸에게 지시하는 대사다) `チーホー`로 함께 고친다. 둘 다 CP932 8바이트라 길이는 그대로이며, `translation.json`의 `jp`는 원문 기록이라 `テンホー`로 둔다.
 - `slim-image.js` — 이미지 경량화(1회성): `WIN386.SWP`·`FONTS/KOFONT.TTF` 삭제, `MSDOS.SYS`에 `Logo=0`·`BootDelay=0`, 빈 클러스터를 0으로 채우고 gzip. 결과는 `kr-patch/build/`에 쓴다.
 
 ### 6.8 웹 앱 (홈 화면에 추가)
