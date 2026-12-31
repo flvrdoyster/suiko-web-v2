@@ -166,23 +166,9 @@
     });
   }
 
-  var fs = $('btn-fullscreen');
-  if (fs) fs.addEventListener('click', async function () {
-    var wrap = $('canvasDiv');
-    if (!wrap) return;
-    await (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
-    if (navigator.keyboard && navigator.keyboard.lock) {
-      try { await navigator.keyboard.lock(['Escape']); } catch (e) {}
-    }
-  });
-  document.addEventListener('fullscreenchange', function () {
-    if (!document.fullscreenElement && navigator.keyboard && navigator.keyboard.unlock) {
-      navigator.keyboard.unlock();
-    }
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && document.fullscreenElement) {
-      showToast('ESC를 길게 눌러 전체화면을 해제합니다.');
-    }
-  });
+  if (window.ScreenSize) {
+    ScreenSize.init({
+      onFullscreenEsc: function () { showToast('ESC를 길게 눌러 전체화면을 해제합니다.'); },
+    });
+  }
 })();

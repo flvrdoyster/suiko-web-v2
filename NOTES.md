@@ -604,6 +604,8 @@ Win11(배율 125%, 호환성 설정 없음)에서 복귀 정상 확인. 창 모�
 - `suiko-save.js`, `suiko-debug.js`, `fat16.js` — 세이브(6.4).
 - `suiko-lang.js` — 페이지의 `SUIKO_LANG`에 맞춰 부팅 전 `WIN.INI load=`를 바꾼다.
 - `suiko-demo.js` — `demo.html` 전용(4.2). `suiko-probe.js` — `probe.html` 전용(5.4).
+- `screen-size.js` — `#btn-fullscreen`이 `기본 → 창 맞춤 → 전체화면`으로 돈다. gensei-pc98의 같은 파일을 4:3(640×480)과 `#canvasDiv`에 맞춘 것이고, `suiko-boot.js`가 ESC 안내 토스트를 넘겨 초기화한다. 창 맞춤은 도트 하나가 실제 픽셀의 정수 배가 되는 최대 배율만 쓰며, 기본보다 커질 수 없으면 건너뛴다. 고른 크기는 저장하지 않는다. 창 맞춤 아이콘은 이 파일에, 전체화면 아이콘과 문구는 HTML 버튼에 두고 창 맞춤 문구는 버튼의 `data-fit-title`로 언어별로 적는다.
+- 상단바를 접으면(`chrome-hidden`, 터치 기기) body 여백 없이 캔버스를 4:3으로 화면에 맞추고 스크롤을 막는다.
 - `gamepad.js` — gensei-pc98 가상 게임패드에 이 게임의 Z/X/C 키를 더한 것. 모바일에서 자동으로 켜지고, 터치 이벤트는 활성화 여부와 무관하게 바인딩한다. 시작 오버레이가 떠 있으면 결정(Enter)이 시작 버튼을 누른다.
 - `suiko-audio.js` — 음소거와 모바일 오디오 복구. `AudioContext.suspend()`는 다음 입력 때 브라우저가 풀어버리므로 게임 오디오(`gainNode`)와 SC-55 신스(`SuikoMidi.getGain()`)의 게인을 0으로 한다. WebKit 대응은 다음과 같다.
   - 입력마다 두 컨텍스트에 `resume()`을 **상태 확인 없이** 부른다. 백그라운드에서 돌아온 AudioWorklet 컨텍스트가 `running`이라면서 소리가 안 나는 경우가 있다.
