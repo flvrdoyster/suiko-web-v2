@@ -14,13 +14,34 @@
     gains().forEach(function (g) { g.gain.value = muted ? 0 : 1; });
   }
 
-  // 상태 확인 없이 항상 resume() — 모바일에서 running인데 소리가 안 나는 경우가 있다
+  var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var wasHidden = false;
+  var cycleTimer = 0;
+
+  function contexts() {
+    var list = [];
+    if (window.myApp && myApp.audioContext) list.push(myApp.audioContext);
+    var midi = window.SuikoMidi && SuikoMidi.getGain && SuikoMidi.getGain();
+    if (midi && midi.context) list.push(midi.context);
+    return list;
+  }
+
+  function ignoreRejection(promise) {
+    if (promise && promise.catch) promise.catch(function () {});
+  }
+
   function unlockAudioContexts() {
-    if (window.myApp && myApp.audioContext) myApp.audioContext.resume();
-    if (window.SuikoMidi && SuikoMidi.getGain && SuikoMidi.getGain()) {
-      var ctx = SuikoMidi.getGain().context;
-      if (ctx) ctx.resume();
-    }
+    contexts().forEach(function (ctx) { ignoreRejection(ctx.resume()); });
+  }
+
+  function cycleContexts() {
+    clearTimeout(cycleTimer);
+    contexts().forEach(function (ctx) { ignoreRejection(ctx.suspend()); });
+    cycleTimer = setTimeout(function () {
+      cycleTimer = 0;
+      unlockAudioContexts();
+    }, 300);
   }
 
   function revivePcmPlayer() {
@@ -48,15 +69,32 @@
     showMuteButton();
   };
 
-  // 모바일 브라우저마다 실제로 불리는 이벤트가 달라 여럿 건다
+  function onReturn() {
+    if (isIOS && wasHidden && !document.hidden) {
+      wasHidden = false;
+      cycleContexts();
+    }
+    if (cycleTimer) showMuteButton();
+    else resumeAudio();
+  }
+
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { resumeAudio(); revivePcmPlayer(); }
+    if (document.hidden) { wasHidden = true; return; }
+    onReturn();
+    revivePcmPlayer();
   });
-  window.addEventListener('pageshow', function () { resumeAudio(); revivePcmPlayer(); });
-  window.addEventListener('focus', resumeAudio);
+  window.addEventListener('pageshow', function () {
+    onReturn();
+    revivePcmPlayer();
+  });
+  window.addEventListener('focus', function () {
+    if (cycleTimer) showMuteButton();
+    else resumeAudio();
+  });
   document.addEventListener('click', resumeAudio);
   document.addEventListener('keydown', resumeAudio);
   document.addEventListener('touchstart', resumeAudio, { passive: true });
+  document.addEventListener('touchend', resumeAudio, { passive: true });
 
   function initMute() {
     var btn = document.getElementById('btn-mute');

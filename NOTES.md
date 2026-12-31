@@ -605,9 +605,11 @@ Win11(배율 125%, 호환성 설정 없음)에서 복귀 정상 확인. 창 모�
 - `suiko-lang.js` — 페이지의 `SUIKO_LANG`에 맞춰 부팅 전 `WIN.INI load=`를 바꾼다.
 - `suiko-demo.js` — `demo.html` 전용(4.2). `suiko-probe.js` — `probe.html` 전용(5.4).
 - `gamepad.js` — gensei-pc98 가상 게임패드에 이 게임의 Z/X/C 키를 더한 것. 모바일에서 자동으로 켜지고, 터치 이벤트는 활성화 여부와 무관하게 바인딩한다. 시작 오버레이가 떠 있으면 결정(Enter)이 시작 버튼을 누른다.
-- `suiko-audio.js` — 음소거와 모바일 오디오 복구. `AudioContext.suspend()`는 다음 입력 때 브라우저가 풀어버리므로 게임 오디오(`gainNode`)와 SC-55 신스(`SuikoMidi.getGain()`)의 게인을 0으로 한다. WebKit 대응은 둘이다.
+- `suiko-audio.js` — 음소거와 모바일 오디오 복구. `AudioContext.suspend()`는 다음 입력 때 브라우저가 풀어버리므로 게임 오디오(`gainNode`)와 SC-55 신스(`SuikoMidi.getGain()`)의 게인을 0으로 한다. WebKit 대응은 다음과 같다.
   - 입력마다 두 컨텍스트에 `resume()`을 **상태 확인 없이** 부른다. 백그라운드에서 돌아온 AudioWorklet 컨텍스트가 `running`이라면서 소리가 안 나는 경우가 있다.
   - 백그라운드에서 복귀하면 효과음의 `ScriptProcessorNode`(`pcmPlayer`)를 새로 만들어 연결한다. `onaudioprocess`가 다시 불리지 않는 버그가 있고 `resume()`으로는 풀리지 않는다. 브라우저마다 오는 이벤트가 달라 트리거를 겹쳐 건다.
+  - iOS·iPadOS에서는 페이지가 숨겨졌다 돌아오면 두 컨텍스트를 `suspend()`했다가 300ms 뒤 `resume()`한다. 홈 화면 앱이 백그라운드에서 돌아오면 `running`인데 조용한 버그(WebKit 291892)와 `suspend()` 뒤 `resume()`으로 풀린 사례(WebKit 276016)가 근거다. Promise가 끝나지 않는 경우가 있어 기다리지 않는다. 다른 브라우저는 탭을 오갈 때 소리가 끊길 수 있어 하지 않는다.
+  - `touchstart`는 iOS가 사용자 동작으로 치지 않는 경우가 있고 가상 패드는 `click`이 생기지 않아 `touchend`에도 건다.
 - `version.js` — 사이트 버전(7.1). `play-time.js` — 플레이 시간 이벤트(7.3).
 
 ### 6.3 부팅 화면과 시작/종료 감지 (`docs/suiko-boot.js`)
