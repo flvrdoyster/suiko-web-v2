@@ -38,6 +38,12 @@
 
   function imgPath(baseName) { return '/' + baseName + '.img'; }
 
+  function imageView(baseName) {
+    var node = Module.FS.lookupPath(imgPath(baseName)).node;
+    if (node.contents && node.contents.subarray) return node.contents.subarray(0, node.usedBytes);
+    return Module.FS.readFile(imgPath(baseName));
+  }
+
   function checksum(files) {
     var s = 0;
     files.forEach(function (f) {
@@ -86,7 +92,7 @@
     if (restoreFailed) return Promise.resolve();
     var files;
     try {
-      var img = Module.FS.readFile(imgPath(baseName));
+      var img = imageView(baseName);
       files = Fat16.extractDirFiles(img, saveDir());
     } catch (e) { return Promise.resolve(); }
     var csum = checksum(files);

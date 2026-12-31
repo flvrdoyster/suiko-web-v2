@@ -578,6 +578,8 @@ Win11(배율 125%, 호환성 설정 없음)에서 복귀 정상 확인. 창 모�
 - **엔진**: doswasmx(nbarkhina/DosWasmX, MIT)를 MIDI 브리지(6.5)를 넣어 다시 빌드했다. 재빌드에는 emsdk 3.1.49와 caiiiycuk/binaryen-fwasm-exceptions의 macOS wasm-opt가 필요하고, 소스 클론은 `.vendor-tmp/`(gitignore)에 있다.
 - **디스크 이미지**: `docs/final-shared.img` 하나에 `C:\GENSE`(KR)와 `C:\GENSEJP`(JP)가 함께 있다. 풀면 94MB, gzip으로 약 35MB. 브라우저가 매직 바이트로 gzip을 알아보고 `DecompressionStream`으로 푼다.
 - **부팅**: 스캔디스크·로고·부트 메뉴 대기를 없애고 `WIN.INI`로 게임을 자동 실행한다.
+- **비디오 주사율** (`docs/dosbox-x-for-web.conf`의 `forcerate=60`): 에뮬레이터 비디오 BIOS가 SVGA 모드를 70Hz로 잡아, 50ms마다 움직이는 필드가 60Hz 모니터에서 고르지 않게 보이므로 60Hz로 고정한다.
+- **CPU 사이클** (`cycles=max 70% limit 60000`): 메인 스레드를 화면과 소리에 남겨 두기 위한 것이다. 고정값은 느린 기기에서 게임이 느려지므로 쓰지 않고, 상한을 더 낮추면 부팅이 길어진다.
 
 ### 6.2 페이지와 스크립트
 
@@ -645,6 +647,7 @@ SAVEDATA 폴더만 IndexedDB(DB `suiko-web-v2`, store `saves`, key `savedata`)�
 
 **`suiko-save.js`**
 - 부팅 전에 저장된 파일을 디스크 이미지에 넣고, 플레이 중 폴링으로 바뀐 것을 찾아 저장한다. `pagehide`·`beforeunload`와 화면이 숨겨질 때(`visibilitychange`)도 저장한다. 모바일은 앱을 바꿀 때 `pagehide`가 안 오는 경우가 많다.
+- 폴링은 디스크 이미지를 복사하지 않고 MEMFS의 메모리를 그대로 읽는다. 약 94MB를 8초마다 통째로 복사하는 낭비를 없애기 위해서이며, `fat16.js`가 뽑아낸 세이브 데이터와 시각은 복사본이라 그 뒤에 이미지가 바뀌어도 그대로다.
 - 복원에 실패하면(읽기 오류, 일부 슬롯을 못 넣음) 그 세션은 자동 저장을 끄고 알린다. 빈 목록이 기존 세이브를 덮어쓰지 않게 하기 위해서다. 쓰기에 실패하면 알리고 다음 폴링에서 다시 시도한다.
 - 첫 세이브 때 `navigator.storage.persist()`를 요청한다. 받아들일지는 브라우저가 정하고, iOS Safari의 7일 미방문 삭제는 막지 못한다.
 - 게임은 저장 날짜를 내용이 아니라 디렉토리 엔트리 시각에서 읽는다(`GetFileTime`, `0x423240`). 그래서 시각도 함께 저장한다. 시각이 0이면 게임에 1601년으로 뜬다.
