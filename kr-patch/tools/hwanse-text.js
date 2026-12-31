@@ -1,5 +1,7 @@
 'use strict';
 
+const { parsePE } = require('./pe-reloc.js');
+
 const DATA_RAW = 0x03A000;
 const DATA_SIZE = 0x11DE00;
 const DATA_END = DATA_RAW + DATA_SIZE;
@@ -142,6 +144,64 @@ function capByteLen(str) {
   return encodeCp949(String(str).replace(/　+$/u, '')).length;
 }
 
+const PLACE_TABLE = [957468, 958164];
+const MOVED_BASE = 560432;
+const MOVED_SIZE = 24;
+const MOVED_END = Buffer.from([0x40, 0x0a, 0x00, 0x00]);
+const MOVED_LINES = new Map([
+  [958248, '유적지하１층', [957512]],
+  [958264, '유적지하２층', [957516, 957520, 957524, 957884]],
+  [958280, '유적지하３층', [957888, 957972, 958160]],
+  [958296, '유적지하４층', [957892, 957896, 957900]],
+  [958312, '유적지하５층', [957904]],
+  [958328, '유적지하６층', [957924]],
+  [958344, '병원１층', [957528]],
+  [958356, '병원２층', [957532, 957536]],
+  [958880, '암각권도장입구', [957992]],
+  [958912, '도장지하입구', [957932]],
+  [958928, '도장지하１층', [957936, 957940]],
+  [958944, '도장지하２층', [957944, 957948]],
+  [958960, '도장지하３층', [957952, 957956]],
+  [958976, '도장지하４층', [957960, 957964]],
+  [958992, '도장지하５층', [957968, 957980]],
+  [959020, '지옥입구', [958032]],
+].map(([offset, text, slots], i) => [offset, { text, slots, at: MOVED_BASE + i * MOVED_SIZE }]));
+
+function maxUnitLength(unit) {
+  const need = unit.reduce((s, e) => s + e.length, 0);
+  return unit.length === 1 && MOVED_LINES.has(unit[0].offset) ? MOVED_SIZE - MOVED_END.length : need;
+}
+
+function unitFits(unit, got) {
+  const need = unit.reduce((s, e) => s + e.length, 0);
+  return got === need || (got > need && got <= maxUnitLength(unit));
+}
+
+function moveLine(buf, out, offset, encoded) {
+  const { text, slots, at } = MOVED_LINES.get(offset);
+  const fail = (why) => { throw new Error(`moved line @${offset} ${JSON.stringify(text)}: ${why}`); };
+  const original = Buffer.concat([encodeCp949(text), MOVED_END]);
+  const moved = Buffer.concat([encoded, MOVED_END]);
+  if (moved.length > MOVED_SIZE) fail(`${moved.length}B does not fit ${MOVED_SIZE}B`);
+  if (!buf.subarray(offset, offset + original.length).equals(original)) fail('unexpected original string');
+  if (!buf.subarray(at, at + MOVED_SIZE).equals(Buffer.alloc(MOVED_SIZE))) fail(`space @${at} is not free`);
+  const pe = parsePE(buf);
+  const oldVA = pe.fileToVA(offset);
+  const found = [];
+  for (let p = PLACE_TABLE[0]; p < PLACE_TABLE[1]; p += 4) if (buf.readUInt32LE(p) === oldVA) found.push(p);
+  if (found.join() !== slots.join()) fail(`pointers at [${found}], expected [${slots}]`);
+  moved.copy(out, at);
+  for (const p of slots) out.writeUInt32LE(pe.fileToVA(at), p);
+  return [[at, at + MOVED_SIZE], ...slots.map((p) => [p, p + 4])];
+}
+
+function assertOnlyChanged(buf, out, ranges) {
+  const rest = Buffer.from(out);
+  for (const [s, e] of ranges) buf.copy(rest, s, s, e);
+  if (rest.equals(buf)) return;
+  throw new Error(`unexpected change @${rest.findIndex((b, i) => b !== buf[i])}`);
+}
+
 function build(buf, entries) {
   const out = Buffer.from(buf);
   const sorted = entries.slice().sort((a, b) => a.offset - b.offset);
@@ -159,11 +219,16 @@ function build(buf, entries) {
     encoded.copy(out, e.offset);
   }
 
+  const changed = sorted.map((e) => [e.offset, e.offset + e.length]);
   const tableEntries = sorted.filter((e) => e.table != null);
   for (const unit of tableUnits(tableEntries)) {
     const need = unit.reduce((s, e) => s + e.length, 0);
     const encs = unit.map((e) => encodeCp949(e.fixed != null && e.fixed !== '' ? e.fixed : e.text));
     const got = encs.reduce((s, b) => s + b.length, 0);
+    if (got !== need && unitFits(unit, got)) {
+      changed.push(...moveLine(buf, out, unit[0].offset, encs[0]));
+      continue;
+    }
     if (got !== need) {
       throw new Error(
         `table unit @0x${unit[0].offset.toString(16)} (${unit.length} lines) changed total byte ` +
@@ -180,11 +245,13 @@ function build(buf, entries) {
     }
     const last = unit[unit.length - 1];
     const spanEnd = last.offset + last.length + 4;
+    changed.push([unit[0].offset, spanEnd]);
     if (p !== spanEnd) {
       throw new Error(`table unit @0x${unit[0].offset.toString(16)} repack ended at ${p}, expected ${spanEnd}`);
     }
   }
+  assertOnlyChanged(buf, out, changed);
   return out;
 }
 
-module.exports = { extract, build, tableUnits, LINE_CAP, capByteLen, decodeCp949, encodeCp949, DATA_RAW, DATA_END };
+module.exports = { extract, build, tableUnits, maxUnitLength, unitFits, MOVED_LINES, LINE_CAP, capByteLen, decodeCp949, encodeCp949, DATA_RAW, DATA_END };

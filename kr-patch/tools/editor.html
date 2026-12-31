@@ -268,10 +268,11 @@ function lenState(e) {
   if (e.unit) {
     const need = e.unit.reduce((s, x) => s + x.length, 0);
     const got = e.unit.reduce((s, x) => s + byteLen(currentKr(x)), 0);
-    const over = got !== need;
+    const max = got > need && e.maxLength || need;
+    const over = got < need || got > max;
     const warn = e.unit.some((x) => byteLen(trimPad(currentKr(x))) > LINE_CAP && x.key in modified);
     const last = e === e.unit[e.unit.length - 1];
-    return { text: last ? `${got}/${need}` : '', bad: over, cls: over ? 'over' : warn ? 'warn' : 'ok' };
+    return { text: last ? `${got}/${max}` : '', bad: over, cls: over ? 'over' : warn ? 'warn' : 'ok' };
   }
   const got = byteLen(trimPad(currentKr(e)));
   const bad = got > e.length || (e.length - got) % 2 !== 0;

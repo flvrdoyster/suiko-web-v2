@@ -30,6 +30,11 @@ const PORT = parseInt(process.argv[2], 10) || 8182;
 function loadTranslation() {
   return JSON.parse(fs.readFileSync(TRANS_PATH, 'utf8'));
 }
+function translationForEditor() {
+  const t = loadTranslation();
+  for (const e of t.dialogue) if (HWANSE_TEXT.MOVED_LINES.has(e.offset)) e.maxLength = HWANSE_TEXT.maxUnitLength([e]);
+  return t;
+}
 function writeAtomic(file, text) {
   if (fs.readFileSync(file, 'utf8') === text) return;
   const tmp = file + '.tmp';
@@ -93,11 +98,11 @@ function applyEdits(t, edits) {
       if (!edited.length) continue;
       const need = unit.reduce((s, e) => s + e.length, 0);
       const got = unit.reduce((s, e) => s + encodeFor('dialogue', e.fixed || e.text).length, 0);
-      if (got === need) continue;
+      if (HWANSE_TEXT.unitFits(unit, got)) continue;
       for (const e of edited) {
         const key = `dialogue:${e.offset}`;
         e.fixed = priorFixed.get(key);
-        results[key] = { ok: false, error: `단위 합계 ${got}/${need}바이트 (${unit.length}줄)` };
+        results[key] = { ok: false, error: `단위 합계 ${got}/${got > need ? HWANSE_TEXT.maxUnitLength(unit) : need}바이트 (${unit.length}줄)` };
       }
     }
   }
@@ -268,7 +273,7 @@ async function handle(req, res) {
     if (req.method === 'GET') {
       if (pathname === '/') return send(res, 200, fs.readFileSync(HTML_PATH), 'text/html; charset=utf-8');
       if (pathname === '/gulimche.ttf') return send(res, 200, loadGulimche(), 'font/ttf');
-      if (pathname === '/api/translation') return send(res, 200, loadTranslation());
+      if (pathname === '/api/translation') return send(res, 200, translationForEditor());
       if (pathname === '/api/review') return send(res, 200, { items: loadReview() });
     }
 
