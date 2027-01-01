@@ -57,9 +57,17 @@
         .panel h2 + h3 { margin-top: 0; }
         .panel summary { width: fit-content; margin-top: 16px; font-size: var(--font-sm); color: var(--text-2); cursor: pointer; }
         .panel summary:hover { color: var(--text); }
+        .drop-beam, .panel.yard { position: relative; }
+        .stroller { position: absolute; right: 24px; height: 64px; border-radius: 4px; image-rendering: pixelated; }
+        .stroller.sweep { bottom: 16px; width: 48px; background: url(img/ataho-sweep.png) 0 0 no-repeat; animation: stroll-sweep 0.9s step-end infinite; }
+        .stroller.balance { bottom: calc(100% + 9px); width: 80px; background: url(img/ataho-balance.png) 0 0 no-repeat; animation: stroll-balance 1.2s step-end infinite; }
+        .stroller:hover, .stroller:focus-visible { animation-duration: 0.3s; }
+        @keyframes stroll-sweep { 0% { background-position-x: 0; } 33.3% { background-position-x: -48px; } 66.6% { background-position-x: -96px; } }
+        @keyframes stroll-balance { 0% { background-position-x: 0; } 25%, 75% { background-position-x: -80px; } 50% { background-position-x: -160px; } }
         .panel-cols .panel { display: flex; flex-direction: column; }
         .panel-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        .drop { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 16px; padding: 28px 16px; border: 1px dashed var(--border); border-radius: 6px; background: var(--bg); text-align: center; cursor: pointer; transition: border-color 0.15s; }
+        .drop-beam { margin-top: 16px; }
+        .drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 16px; border: 1px dashed var(--border); border-radius: 6px; background: var(--bg); text-align: center; cursor: pointer; transition: border-color 0.15s; }
         .drop:hover, .drop:focus-within, .drop.over { border-color: var(--accent); }
         .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
         .drop strong { font-size: var(--font-md); font-weight: 400; }
@@ -74,12 +82,15 @@
         .bad, .results div.bad { color: var(--danger); }
         .results a.save { display: inline-block; margin-top: 8px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); transition: background-color 0.15s; }
         .results a.save:hover { background: var(--surface-2); text-decoration: none; }
-        @media (prefers-reduced-motion: reduce) { .patch-art img { transition: none; } }
+        @media (prefers-reduced-motion: reduce) { .patch-art img { transition: none; } .stroller.sweep, .stroller.balance { animation: none; } }
         @media (max-width: 680px) {
             .patch-hero, .panel-cols { grid-template-columns: 1fr; }
             .patch-art { order: -1; }
             .panel { padding: 16px 20px; }
             .panel h2::before { left: -20px; }
+            .drop-beam { margin-top: 80px; }
+            .panel.yard .more { padding-top: 48px; }
+            .stroller { right: 20px; }
         }
     </style>
     <script>if (!navigator.webdriver && /(^|\.)atah\.io$/i.test(location.hostname)) {(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
@@ -112,11 +123,14 @@
                 <li>두 파일을 아래 칸에 놓거나, 칸을 눌러 고릅니다.</li>
                 <li>내려받은 두 파일을 게임 폴더에 넣고 <code>HWANSE.EXE</code>로 실행합니다.</li>
             </ol>
-            <label class="drop" id="drop">
-                <input type="file" id="file" multiple accept=".exe,.fld">
-                <strong>파일을 여기에 놓거나 눌러서 선택</strong>
-                <span>HWANSE.EXE · GENSE.FLD</span>
-            </label>
+            <div class="drop-beam">
+                <label class="drop" id="drop">
+                    <input type="file" id="file" multiple accept=".exe,.fld">
+                    <strong>파일을 여기에 놓거나 눌러서 선택</strong>
+                    <span>HWANSE.EXE · GENSE.FLD</span>
+                </label>
+                <a class="stroller balance" href="https://atah.io/balance/" target="_blank" rel="noopener" title="평균대 동작수련" aria-label="평균대 동작수련"></a>
+            </div>
             <ul class="notes">
                 <li>파일은 브라우저 안에서만 처리되고, 어디에도 전송되지 않습니다.</li>
                 <li>실행 파일 이름이 달라도 괜찮습니다. 정식판인지는 내용으로 확인합니다.</li>
@@ -141,7 +155,7 @@
                 <p class="aside">대사 길이는 원본과 같습니다. 늘릴 자리가 없어 조사·어미로 맞췄습니다.</p>
                 <p class="more"><a href="https://github.com/flvrdoyster/suiko-web-v2/blob/main/kr-patch/translation/GUIDE.md" target="_blank" rel="noopener">개역 지침 보기 →</a></p>
             </section>
-            <section class="panel">
+            <section class="panel yard">
                 <h2>호환성 패치</h2>
                 <p class="lead">실행 파일 하나로 Windows 95/98과 XP~11을 모두 지원합니다. 기술 창 수정을 빼면 모두 XP~11에만 적용되고, 95/98에서는 원본과 똑같이 동작합니다.</p>
                 <ul class="items">
@@ -151,6 +165,7 @@
                     <li><strong class="key">Alt + Tab</strong><span class="d">전체 화면에서 나갔다 돌아와도 화면이 검게 남지 않습니다.</span><span class="ex">창을 전환하는 동안 게임이 그려 둔 화면 내용이 지워지던 문제입니다. 내용이 지워지지 않는 메모리에 두고, 돌아오면 화면 전체를 다시 그립니다.</span></li>
                 </ul>
                 <p class="more"><a href="https://github.com/flvrdoyster/suiko-web-v2/blob/main/NOTES.md#compat-patch" target="_blank" rel="noopener">원인과 수정 방법 자세히 보기 →</a></p>
+                <a class="stroller sweep" href="https://atah.io/sweep/" target="_blank" rel="noopener" title="술창고 청소" aria-label="술창고 청소"></a>
             </section>
         </div>
 
