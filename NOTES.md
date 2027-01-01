@@ -603,6 +603,8 @@ Win11(배율 125%, 호환성 설정 없음)에서 복귀 정상 확인. 창 모�
 - 상태 객체 이름은 `rivetsData` 그대로지만 rivets와는 무관하다.
 - `mobileMode`는 항상 false다. 터치 조작은 `gamepad.js`가 맡는다.
 - 캐시된 디스크 목록보다 `DEFAULTIMG`(`final-shared.img`)를 우선한다.
+- 디스크 이미지는 `writeFile(…, {canOwn: true})`로 복사 없이 MEMFS에 넘기고 따로 보관하지 않는다. 넘긴 배열은 MEMFS의 것이 되므로 그 뒤에 고치면 안 된다.
+- `createDB()`는 IndexedDB를 못 써도 준비 신호를 한 번 보내 시작 버튼이 켜지게 한다.
 - `Module.callMain()` 직전에 `SuikoLang`·`SuikoDemo`·`SuikoProbe`·`SuikoSave`를 있을 때만 부르고, 부팅 뒤 자동 저장을 시작한다.
 - `resizeCanvas()`는 `#canvasDiv`에 인라인 높이를 쓰지 않는다. 쓰면 부팅 순간 레이아웃이 흔들린다.
 
@@ -614,11 +616,13 @@ Win11(배율 125%, 호환성 설정 없음)에서 복귀 정상 확인. 창 모�
 - `screen-size.js` — `#btn-fullscreen`이 `기본 → 창 맞춤 → 전체화면`으로 돈다. gensei-pc98의 같은 파일을 4:3(640×480)과 `#canvasDiv`에 맞춘 것이고, `suiko-boot.js`가 ESC 안내 토스트를 넘겨 초기화한다. 창 맞춤은 도트 하나가 실제 픽셀의 정수 배가 되는 최대 배율만 쓰며, 기본보다 커질 수 없으면 건너뛴다. 고른 크기는 저장하지 않는다. 창 맞춤 아이콘은 이 파일에, 전체화면 아이콘과 문구는 HTML 버튼에 두고 창 맞춤 문구는 버튼의 `data-fit-title`로 언어별로 적는다.
 - 상단바를 접으면(`chrome-hidden`, 터치 기기) body 여백 없이 캔버스를 4:3으로 화면에 맞추고 스크롤을 막는다.
 - `gamepad.js` — gensei-pc98 가상 게임패드에 이 게임의 Z/X/C 키를 더한 것. 모바일에서 자동으로 켜지고, 터치 이벤트는 활성화 여부와 무관하게 바인딩한다. 시작 오버레이가 떠 있으면 결정(Enter)이 시작 버튼을 누른다.
-- `suiko-audio.js` — 음소거와 모바일 오디오 복구. `AudioContext.suspend()`는 다음 입력 때 브라우저가 풀어버리므로 게임 오디오(`gainNode`)와 SC-55 신스(`SuikoMidi.getGain()`)의 게인을 0으로 한다. WebKit 대응은 다음과 같다.
-  - 입력마다 두 컨텍스트에 `resume()`을 **상태 확인 없이** 부른다. 백그라운드에서 돌아온 AudioWorklet 컨텍스트가 `running`이라면서 소리가 안 나는 경우가 있다.
-  - 백그라운드에서 복귀하면 효과음의 `ScriptProcessorNode`(`pcmPlayer`)를 새로 만들어 연결한다. `onaudioprocess`가 다시 불리지 않는 버그가 있고 `resume()`으로는 풀리지 않는다. 브라우저마다 오는 이벤트가 달라 트리거를 겹쳐 건다.
-  - iOS·iPadOS에서는 페이지가 숨겨졌다 돌아오면 두 컨텍스트를 `suspend()`했다가 300ms 뒤 `resume()`한다. 홈 화면 앱이 백그라운드에서 돌아오면 `running`인데 조용한 버그(WebKit 291892)와 `suspend()` 뒤 `resume()`으로 풀린 사례(WebKit 276016)가 근거다. Promise가 끝나지 않는 경우가 있어 기다리지 않는다. 다른 브라우저는 탭을 오갈 때 소리가 끊길 수 있어 하지 않는다.
+- `suiko-audio.js` — 음소거와 모바일 오디오 복구. `AudioContext.suspend()`는 다음 입력 때 브라우저가 풀어버리므로 게임 오디오(`gainNode`)와 SC-55 신스(`SuikoMidi.getGain()`)의 게인을 0으로 한다. 복구할 컨텍스트는 셋이다: 효과음을 재생하는 `myApp.audioContext`, SC-55 신스, 엔진(SDL)이 만드는 `Module.SDL2.audioContext`. 셋째는 무음만 내보내지만 그 콜백(`MIXER_CallBack`)이 효과음을 링 버퍼에 쓰므로, 멈추면 효과음이 사라진다. Emscripten의 자동 재개는 이벤트마다 한 번뿐이라 여기서 함께 깨운다. 복구 방법은 다음과 같다.
+  - 입력마다 세 컨텍스트에 `resume()`을 **상태 확인 없이** 부른다. 백그라운드에서 돌아온 AudioWorklet 컨텍스트가 `running`이라면서 소리가 안 나는 경우가 있다.
+  - 백그라운드에서 복귀하면 효과음의 `ScriptProcessorNode`(`pcmPlayer`)를 새로 만들어 연결한다. `onaudioprocess`가 다시 불리지 않는 버그가 있고 `resume()`으로는 풀리지 않는다. 브라우저마다 오는 이벤트가 달라 트리거를 겹쳐 건다. SDL의 노드는 다시 만들지 않는다. 태블릿 실기에서 `pcmPlayer`만 새로 만들어도 효과음이 돌아왔으므로 SDL 쪽 콜백은 계속 불렸다.
+  - iOS·iPadOS에서는 페이지가 숨겨졌다 돌아오면 세 컨텍스트를 `suspend()`했다가 300ms 뒤 `resume()`한다. 홈 화면 앱이 백그라운드에서 돌아오면 `running`인데 조용한 버그(WebKit 291892)와 `suspend()` 뒤 `resume()`으로 풀린 사례(WebKit 276016)가 근거다. Promise가 끝나지 않는 경우가 있어 기다리지 않는다. 다른 브라우저는 탭을 오갈 때 소리가 끊길 수 있어 하지 않는다.
   - `touchstart`는 iOS가 사용자 동작으로 치지 않는 경우가 있고 가상 패드는 `click`이 생기지 않아 `touchend`에도 건다.
+- 효과음 지연 따라잡기(`script.js`의 `catchUpAudio`) — 재생 쪽만 멈췄다 돌아오면 링 버퍼(64000칸, 약 667ms)에 밀린 소리가 남는다. 블록 96개(약 2초) 동안의 **최소** 지연이 4블록(약 85ms)을 넘으면 최소 지연이 1블록(약 21ms)이 되도록 한 번에 건너뛰고, 이음매는 256프레임(약 5ms) 크로스페이드로 잇는다. 순간값이 아니라 최소값을 보므로 쓰기가 들쭉날쭉해 잠깐 쌓인 것은 건드리지 않는다. 크롬의 정상 지연은 약 9~62ms다.
+- 키 입력(`input_controller.js`) — 같은 키는 한 번만 담는다. 창이 포커스를 잃으면 키보드 키를, 페이지가 숨겨지면 물리 게임패드까지 뗀다. 숨겨지면 `requestAnimationFrame`이 멈추므로 엔진이 읽는 `dosControls`도 그 자리에서 고친다. 애플 기기는 Cmd를 누른 동안 다른 키의 keyup을 보내지 않아, Cmd를 뗄 때 Shift·Ctrl·Alt를 뺀 키보드 키를 뗀다. 아직 누르고 있는 키는 자동 반복으로 다시 들어온다.
 - `version.js` — 사이트 버전(7.1). `play-time.js` — 플레이 시간 이벤트(7.3).
 
 ### 6.3 부팅 화면과 시작/종료 감지 (`docs/suiko-boot.js`)
@@ -647,7 +651,7 @@ SAVEDATA 폴더만 IndexedDB(DB `suiko-web-v2`, store `saves`, key `savedata`)�
 
 **`suiko-save.js`**
 - 부팅 전에 저장된 파일을 디스크 이미지에 넣고, 플레이 중 폴링으로 바뀐 것을 찾아 저장한다. `pagehide`·`beforeunload`와 화면이 숨겨질 때(`visibilitychange`)도 저장한다. 모바일은 앱을 바꿀 때 `pagehide`가 안 오는 경우가 많다.
-- 폴링은 디스크 이미지를 복사하지 않고 MEMFS의 메모리를 그대로 읽는다. 약 94MB를 8초마다 통째로 복사하는 낭비를 없애기 위해서이며, `fat16.js`가 뽑아낸 세이브 데이터와 시각은 복사본이라 그 뒤에 이미지가 바뀌어도 그대로다.
+- 폴링과 부팅 전 복원은 디스크 이미지를 복사하지 않고 MEMFS의 메모리를 그대로 읽는다(`suiko-lang.js`의 `SuikoImage.view`). 약 94MB를 8초마다 통째로 복사하는 낭비를 없애기 위해서이며, `fat16.js`가 뽑아낸 세이브 데이터와 시각은 복사본이라 그 뒤에 이미지가 바뀌어도 그대로다.
 - 복원에 실패하면(읽기 오류, 일부 슬롯을 못 넣음) 그 세션은 자동 저장을 끄고 알린다. 빈 목록이 기존 세이브를 덮어쓰지 않게 하기 위해서다. 쓰기에 실패하면 알리고 다음 폴링에서 다시 시도한다.
 - 첫 세이브 때 `navigator.storage.persist()`를 요청한다. 받아들일지는 브라우저가 정하고, iOS Safari의 7일 미방문 삭제는 막지 못한다.
 - 게임은 저장 날짜를 내용이 아니라 디렉토리 엔트리 시각에서 읽는다(`GetFileTime`, `0x423240`). 그래서 시각도 함께 저장한다. 시각이 0이면 게임에 1601년으로 뜬다.

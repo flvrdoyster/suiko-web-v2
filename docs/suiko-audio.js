@@ -24,6 +24,8 @@
     if (window.myApp && myApp.audioContext) list.push(myApp.audioContext);
     var midi = window.SuikoMidi && SuikoMidi.getGain && SuikoMidi.getGain();
     if (midi && midi.context) list.push(midi.context);
+    var sdl = window.Module && Module.SDL2;
+    if (sdl && sdl.audioContext) list.push(sdl.audioContext);
     return list;
   }
 

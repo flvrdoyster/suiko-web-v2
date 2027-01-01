@@ -1,4 +1,9 @@
 var AUDIOBUFFSIZE = 1024;
+const AUDIO_RING_SIZE = 64000;
+const AUDIO_LAG_WINDOW = 96;
+const AUDIO_LAG_LIMIT = AUDIOBUFFSIZE * 4 * 2;
+const AUDIO_LAG_TARGET = AUDIOBUFFSIZE * 2;
+const AUDIO_FADE_FRAMES = 256;
 
 const SaveTypes = {
 	Savestate: "savestate",
@@ -21,8 +26,6 @@ class SuikoEmulator {
         this.iosMode = false;
         this.base_name = '';
         this.initCount = 0;
-        this.baseImageSaved = false;
-        this.isoSaved = false;
         this.canvasHeight = 480;
         this.ram = 32;
         this.initialHardDrive = 'hd_520';
@@ -44,7 +47,6 @@ class SuikoEmulator {
         this.loading = true;
         this.isoName = '';
         this.noCloudSave = true;
-        this.baseHardDrive = new Uint8Array();
         this.compareCount = 0;
         this.doIntegrityCheck = false;
         this.showLoadAndSavestate = false;
@@ -436,8 +438,7 @@ class SuikoEmulator {
             {
                 if (this.rom_name.toLocaleLowerCase().endsWith('.img'))
                 {
-                    this.baseHardDrive = byteArray;
-                    Module.FS.writeFile('/' + this.base_name + '.img',byteArray);
+                    Module.FS.writeFile('/' + this.base_name + '.img',byteArray,{canOwn:true});
                 }
                 else
                 {
@@ -493,10 +494,8 @@ class SuikoEmulator {
         }
         if (this.img_loaded == false)
         {
-            //this will be the base hard drive for applying diffs
-            this.baseHardDrive = byteArray;
-
-            Module.FS.writeFile('/' + this.base_name + '.img',byteArray);
+            Module.FS.writeFile('/' + this.base_name + '.img',byteArray,{canOwn:true});
+            byteArray = null;
 
             this.img_loaded = true;
         }
@@ -782,6 +781,9 @@ class SuikoEmulator {
             this.audioWritePosition = 0;
             this.audioReadPosition = 0;
             this.audioBackOffCounter = 0;
+            this.audioLagMin = AUDIO_RING_SIZE;
+            this.audioLagCount = 0;
+            this.audioFadePosition = -1;
     
     
             this.pcmPlayer = this.audioContext.createScriptProcessor(AUDIOBUFFSIZE, 2, 2);
@@ -843,23 +845,37 @@ class SuikoEmulator {
 
         }
 
-        //calculate remaining audio in buffer
-        let audioBufferRemaining = 0;
-        let readPositionTemp = this.audioReadPosition;
-        let writePositionTemp = this.audioWritePosition;
-        for(let i = 0; i < 64000; i++)
-        {
-            if (readPositionTemp != writePositionTemp)
-            {
-                readPositionTemp += 2;
-                audioBufferRemaining += 2;
-
-                if (readPositionTemp == 64000) {
-                    readPositionTemp = 0;
-                }
-            }
+        if (this.audioFadePosition >= 0) {
+            this.crossfadeAudio(outputData1, outputData2);
         }
 
+        this.catchUpAudio();
+    }
+
+    crossfadeAudio(outputData1, outputData2) {
+        let position = this.audioFadePosition;
+        this.audioFadePosition = -1;
+
+        for (let sample = 0; sample < AUDIO_FADE_FRAMES; sample++) {
+            let mix = sample / AUDIO_FADE_FRAMES;
+            outputData1[sample] = outputData1[sample] * mix + (this.audioBufferResampled[position] / 32768) * (1 - mix);
+            outputData2[sample] = outputData2[sample] * mix + (this.audioBufferResampled[position + 1] / 32768) * (1 - mix);
+            position = (position + 2) % AUDIO_RING_SIZE;
+        }
+    }
+
+    catchUpAudio() {
+        let lag = (this.audioWritePosition - this.audioReadPosition + AUDIO_RING_SIZE) % AUDIO_RING_SIZE;
+        this.audioLagMin = Math.min(this.audioLagMin, lag);
+
+        if (++this.audioLagCount < AUDIO_LAG_WINDOW) return;
+
+        if (this.audioLagMin > AUDIO_LAG_LIMIT) {
+            this.audioFadePosition = this.audioReadPosition;
+            this.audioReadPosition = (this.audioReadPosition + this.audioLagMin - AUDIO_LAG_TARGET) % AUDIO_RING_SIZE;
+        }
+        this.audioLagMin = AUDIO_RING_SIZE;
+        this.audioLagCount = 0;
     }
 
     extractBaseName(){
@@ -1041,63 +1057,84 @@ class SuikoEmulator {
     }
 
     createDB() {
+        let ready = false;
+        const done = () => {
+            if (ready) return;
+            ready = true;
+            setTimeout(() => {
+                emulator.initCount++;
+                emulator.finishInitialization();
+            }, 0);
+        };
+        const fail = (reason) => {
+            console.log('error reading keys', reason);
+            done();
+        };
 
-        if (window["indexedDB"]==undefined){
-            console.log('indexedDB not available');
-            return;
-        }
-
-        var request = indexedDB.open('DOSWASMXDB');
-        request.onupgradeneeded = function (ev) {
-            console.log('upgrade needed');
-            let db = ev.target.result;
-            let objectStore = db.createObjectStore('DOSWASMXSTATES', { autoIncrement: true });
-            objectStore.transaction.oncomplete = function (event) {
-                console.log('db created');
-            };
-        }
-
-        request.onsuccess = function (ev) {
-            var db = ev.target.result;
-            var romStore = db.transaction("DOSWASMXSTATES", "readwrite").objectStore("DOSWASMXSTATES");
-            try {
-                //rewrote using cursor instead of getAllKeys
-                //for compatibility with MS EDGE
-                romStore.openCursor().onsuccess = function (ev) {
-                    var cursor = ev.target.result;
-                    if (cursor) {
-                        let rom = cursor.key.toString();
-                        if (rom.endsWith('.savestate'))
-                        {
-                            emulator.dblistSavestates.push(rom);
-                        }
-                        if (rom.endsWith('.disk'))
-                        {
-                            emulator.rivetsData.dblistDisks.push(rom);
-                        }
-                        if (rom.endsWith('.iso'))
-                        {
-                            emulator.dblistIsos.push(rom);
-                        }
-                        if (rom.endsWith('.baseimage'))
-                        {
-                            emulator.dblistBaseImages.push(rom);
-                        }
-                        cursor.continue();
-                    }
-                    else {
-                        emulator.initCount++;
-                        emulator.finishInitialization();
-                    }
-                }
-
-            } catch (error) {
-                console.log('error reading keys');
-                console.log(error);
+        try {
+            if (window["indexedDB"]==undefined){
+                fail('indexedDB not available');
+                return;
             }
 
-        }
+            var request = indexedDB.open('DOSWASMXDB');
+            request.onupgradeneeded = function (ev) {
+                console.log('upgrade needed');
+                let db = ev.target.result;
+                let objectStore = db.createObjectStore('DOSWASMXSTATES', { autoIncrement: true });
+                objectStore.transaction.oncomplete = function (event) {
+                    console.log('db created');
+                };
+            }
+            request.onerror = () => fail(request.error);
 
+            request.onsuccess = function (ev) {
+                try {
+                    var db = ev.target.result;
+                    var transaction = db.transaction("DOSWASMXSTATES", "readwrite");
+                    transaction.onabort = () => fail(transaction.error);
+                    var romStore = transaction.objectStore("DOSWASMXSTATES");
+                    //rewrote using cursor instead of getAllKeys
+                    //for compatibility with MS EDGE
+                    var keys = romStore.openCursor();
+                    keys.onerror = () => fail(keys.error);
+                    keys.onsuccess = function (ev) {
+                        try {
+                            var cursor = ev.target.result;
+                            if (cursor) {
+                                let rom = cursor.key.toString();
+                                if (rom.endsWith('.savestate'))
+                                {
+                                    emulator.dblistSavestates.push(rom);
+                                }
+                                if (rom.endsWith('.disk'))
+                                {
+                                    emulator.rivetsData.dblistDisks.push(rom);
+                                }
+                                if (rom.endsWith('.iso'))
+                                {
+                                    emulator.dblistIsos.push(rom);
+                                }
+                                if (rom.endsWith('.baseimage'))
+                                {
+                                    emulator.dblistBaseImages.push(rom);
+                                }
+                                cursor.continue();
+                            }
+                            else {
+                                done();
+                            }
+                        } catch (error) {
+                            fail(error);
+                        }
+                    }
+                } catch (error) {
+                    fail(error);
+                }
+            }
+        } catch (error) {
+            fail(error);
+        }
     }
 
     findSavestateInDatabase() {
@@ -1186,16 +1223,11 @@ class SuikoEmulator {
                 {
                     emulator.showToast("Base Image Saved")
                     window.showToast('Base Image Saved');
-                    emulator.baseImageSaved = true;
-                    emulator.cacheIsoAndBaseImage();
                 }
                 if (saveType == SaveTypes.ISO)
                 {
                     emulator.showToast("ISO Saved")
                     window.showToast('ISO Saved');
-                    emulator.isoSaved = true;
-                    emulator.cacheIsoAndBaseImage();
-
                 }
             }
         }
@@ -1324,37 +1356,6 @@ class SuikoEmulator {
         Module._neil_exit_to_dos();
     }
 
-    cacheIsoAndBaseImage(){
-
-        if (!this.baseImageSaved)
-        {
-            //pause emulator
-            Module._neil_toggle_pause();
-            this.saveToDatabase(this.baseHardDrive, SaveTypes.BaseImage);
-            return;
-        }
-
-        if (!this.isoSaved)
-        {
-            try
-            {
-                let bytes = Module.FS.readFile('/' + this.base_name + ".iso");
-                this.saveToDatabase(bytes, SaveTypes.ISO);
-                return;
-            }
-            catch(error){
-                console.log('no iso found');
-                //this means we did not have an iso                
-            }
-        }
-
-        Module._neil_toggle_pause();
-        
-        //reset variables
-        this.baseImageSaved = false;
-        this.isoSaved = false;
-    }
-
     togglePause(){
         Module._neil_toggle_pause();
     }
@@ -1451,22 +1452,9 @@ class SuikoEmulator {
 
     updateCanvas(rgbSource)
 	{
-
-        //this would work too - if not for the FPS counter
-        // emulator.ctx.putImageData(new ImageData(new Uint8ClampedArray(rgbSource), this.frameWidth, this.frameHeight), 0, 0);
-
-        let destinationCounter = 0;
-        for (let y = 0; y < this.frameHeight; y++) 
-        {
-            for (let x = 0; x < this.frameWidth; x++) 
-            {
-                this.rgbaDestination[destinationCounter * 4 + 0] = rgbSource[destinationCounter * 4 + 0];
-                this.rgbaDestination[destinationCounter * 4 + 1] = rgbSource[destinationCounter * 4 + 1];
-                this.rgbaDestination[destinationCounter * 4 + 2] = rgbSource[destinationCounter * 4 + 2];
-                this.rgbaDestination[destinationCounter * 4 + 3] = 255;
-                destinationCounter++;
-            }
-        }
+        this.rgbaDestination.set(rgbSource);
+        const pixels = new Uint32Array(this.rgbaDestination.buffer);
+        for (let i = 0; i < pixels.length; i++) pixels[i] |= 0xff000000;
 
         emulator.ctx.putImageData(new ImageData(this.rgbaDestination, this.frameWidth, this.frameHeight), 0, 0);
 	}

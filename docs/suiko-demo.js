@@ -25,7 +25,7 @@
       })
       .then(function (patch) {
         var path = '/' + baseName + '.img';
-        var img = Module.FS.readFile(path);
+        var img = window.SuikoImage ? window.SuikoImage.view(path) : Module.FS.readFile(path);
         var ctx = Fat16.openImage(img);
         var dir = Fat16.resolveDir(ctx, patch.dir);
         var entry = Fat16.listDir(ctx, dir).find(function (e) {
@@ -54,7 +54,7 @@
 
         var res = Fat16.injectDirFiles(img, patch.dir, [{ name: patch.target, data: exe }]);
         if (res.skipped.length) throw new Error('inject skipped: ' + res.skipped.join(','));
-        Module.FS.writeFile(path, res.image);
+        Module.FS.writeFile(path, res.image, { canOwn: true });
         console.log('[suiko-demo] patched (' + patch.mode + ', ' + patch.writes.length + ' runs)');
         if (window.showToast) window.showToast('데모 빌드: 시나리오 선택으로 시작합니다.');
       })

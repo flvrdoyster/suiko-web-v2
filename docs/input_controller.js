@@ -203,6 +203,10 @@ class InputController {
     {
         document.onkeydown = this.keyDown.bind(this);
         document.onkeyup = this.keyUp.bind(this);
+        window.addEventListener('blur', () => this.releaseKeyboard());
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.releaseAllKeys();
+        });
         document.getElementById('canvas').addEventListener('mousemove', this.mouseMove.bind(this), false );
         document.getElementById('canvas').addEventListener('mousedown', this.mouseDown.bind(this), false );
         document.getElementById('canvas').addEventListener('mouseup', this.mouseUp.bind(this), false );
@@ -653,7 +657,7 @@ class InputController {
 
         let input_controller = this;
         input_controller.Key_Last = event.key;
-        if (this.isNumber(event.keyCode))
+        if (this.isNumber(event.keyCode) && !input_controller.KeyCodes.includes(event.keyCode))
         {
             input_controller.KeyCodes.push(event.keyCode);
         }
@@ -722,6 +726,10 @@ class InputController {
         {
             input_controller.KeyCodes = input_controller.KeyCodes.filter(item => item !== event.keyCode);
         }
+        if (event.key === 'Meta' && /Mac|iP(hone|ad|od)/.test(navigator.platform))
+        {
+            this.releaseKeyboard([16, 17, 18]);
+        }
 
         //only allow gamepad to go through here
         if (!event.type.startsWith('Gamepad'))
@@ -774,6 +782,24 @@ class InputController {
             input_controller.Key_Menu = false;
         }
         
+    }
+
+    releaseKeyboard(keep = []) {
+        const kept = keep.concat(this.gamepadButtons.filter(button => button.buttonDown).map(button => button.keyCode));
+
+        this.KeyCodes = this.KeyCodes.filter(keyCode => kept.includes(keyCode));
+        if (this.dosControls) this.dosControls[3] = this.KeyCodes;
+    }
+
+    releaseAllKeys() {
+        this.gamepadButtons.forEach(button => {
+            if (!button.buttonDown) return;
+            button.buttonDown = false;
+            button.buttonTimer = 0;
+            this.sendKeyUpEvent(button.keyCode);
+        });
+        this.releaseKeyboard();
+        this.updateControls();
     }
 
     updateControls(){

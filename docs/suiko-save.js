@@ -39,9 +39,8 @@
   function imgPath(baseName) { return '/' + baseName + '.img'; }
 
   function imageView(baseName) {
-    var node = Module.FS.lookupPath(imgPath(baseName)).node;
-    if (node.contents && node.contents.subarray) return node.contents.subarray(0, node.usedBytes);
-    return Module.FS.readFile(imgPath(baseName));
+    var path = imgPath(baseName);
+    return window.SuikoImage ? window.SuikoImage.view(path) : Module.FS.readFile(path);
   }
 
   function checksum(files) {
@@ -59,7 +58,7 @@
       return idbGet(d, KEY);
     }).then(function (saved) {
       var path = imgPath(baseName);
-      var img = Module.FS.readFile(path);
+      var img = imageView(baseName);
       if (!saved || !saved.length) {
         lastChecksum = checksum(Fat16.extractDirFiles(img, saveDir()));
         return;
@@ -69,7 +68,7 @@
       });
       var res = Fat16.injectDirFiles(img, saveDir(), files);
       if (res.skipped.length) throw new Error('skipped: ' + res.skipped.join(','));
-      Module.FS.writeFile(path, res.image);
+      Module.FS.writeFile(path, res.image, { canOwn: true });
       lastChecksum = checksum(Fat16.extractDirFiles(res.image, saveDir()));
       console.log('[suiko-save] restored', files.length, 'save files');
       if (window.showToast) window.showToast('세이브 데이터를 복원했습니다.');
