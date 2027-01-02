@@ -145,6 +145,9 @@ function capByteLen(str) {
 }
 
 const PLACE_TABLE = [957468, 958164];
+const TITLE_TABLE = [945190, 945222];
+const TITLE_START_SLOTS = [944954, 944986];
+const TITLE_MAX = 16;
 const MOVED_BASE = 560432;
 const MOVED_SIZE = 24;
 const MOVED_END = Buffer.from([0x40, 0x0a, 0x00, 0x00]);
@@ -165,34 +168,77 @@ const MOVED_LINES = new Map([
   [958976, '도장지하４층', [957960, 957964]],
   [958992, '도장지하５층', [957968, 957980]],
   [959020, '지옥입구', [958032]],
-].map(([offset, text, slots], i) => [offset, { text, slots, at: MOVED_BASE + i * MOVED_SIZE }]));
+  [945344, '의문의　던전　', [945218], {
+    slot: 944982, from: [945050, '400e180000000000'], to: [945002, '400e000000000000'],
+  }],
+].map(([offset, text, slots, start], i) => [offset, {
+  text, slots, start, at: MOVED_BASE + i * MOVED_SIZE, table: start ? TITLE_TABLE : PLACE_TABLE,
+  max: start ? TITLE_MAX : MOVED_SIZE - MOVED_END.length,
+}]));
+
+const SHIFTED_TITLE = {
+  offset: 945290, text: '호랑이　동굴', slot: 945206, glyphBytes: 10,
+  startSlot: 944970, start: 945018, from: '400e300000000000', to: '400e480000000000',
+};
 
 function maxUnitLength(unit) {
   const need = unit.reduce((s, e) => s + e.length, 0);
-  return unit.length === 1 && MOVED_LINES.has(unit[0].offset) ? MOVED_SIZE - MOVED_END.length : need;
+  return unit.length === 1 && MOVED_LINES.has(unit[0].offset) ? MOVED_LINES.get(unit[0].offset).max : need;
 }
 
 function unitFits(unit, got) {
   const need = unit.reduce((s, e) => s + e.length, 0);
-  return got === need || (got > need && got <= maxUnitLength(unit));
+  if (got <= need || got > maxUnitLength(unit)) return got === need;
+  const { start } = MOVED_LINES.get(unit[0].offset);
+  return !start || got === TITLE_MAX;
 }
 
 function moveLine(buf, out, offset, encoded) {
-  const { text, slots, at } = MOVED_LINES.get(offset);
+  const { text, slots, start, at, table, max } = MOVED_LINES.get(offset);
   const fail = (why) => { throw new Error(`moved line @${offset} ${JSON.stringify(text)}: ${why}`); };
   const original = Buffer.concat([encodeCp949(text), MOVED_END]);
   const moved = Buffer.concat([encoded, MOVED_END]);
-  if (moved.length > MOVED_SIZE) fail(`${moved.length}B does not fit ${MOVED_SIZE}B`);
+  if (encoded.length > max) fail(`${encoded.length}B does not fit ${max}B`);
   if (!buf.subarray(offset, offset + original.length).equals(original)) fail('unexpected original string');
   if (!buf.subarray(at, at + MOVED_SIZE).equals(Buffer.alloc(MOVED_SIZE))) fail(`space @${at} is not free`);
   const pe = parsePE(buf);
   const oldVA = pe.fileToVA(offset);
-  const found = [];
-  for (let p = PLACE_TABLE[0]; p < PLACE_TABLE[1]; p += 4) if (buf.readUInt32LE(p) === oldVA) found.push(p);
+  const found = pointersTo(buf, table, oldVA);
   if (found.join() !== slots.join()) fail(`pointers at [${found}], expected [${slots}]`);
+  const writes = slots.map((p) => [p, pe.fileToVA(at)]);
+  if (start) {
+    if (encoded.length !== max) fail(`no start position for ${encoded.length}B`);
+    for (const [pos, hex] of [start.from, start.to]) {
+      if (buf.toString('hex', pos, pos + hex.length / 2) !== hex) fail(`unexpected start position @${pos}`);
+    }
+    if (buf.readUInt32LE(start.slot) !== pe.fileToVA(start.from[0])) fail(`unexpected start pointer @${start.slot}`);
+    writes.push([start.slot, pe.fileToVA(start.to[0])]);
+  }
   moved.copy(out, at);
-  for (const p of slots) out.writeUInt32LE(pe.fileToVA(at), p);
-  return [[at, at + MOVED_SIZE], ...slots.map((p) => [p, p + 4])];
+  for (const [p, va] of writes) out.writeUInt32LE(va, p);
+  return [[at, at + MOVED_SIZE], ...writes.map(([p]) => [p, p + 4])];
+}
+
+function pointersTo(buf, [from, to], va) {
+  const found = [];
+  for (let p = from; p < to; p += 4) if (buf.readUInt32LE(p) === va) found.push(p);
+  return found;
+}
+
+function shiftTitle(buf, out) {
+  const { offset, text, slot, startSlot, start, from, to } = SHIFTED_TITLE;
+  const fail = (why) => { throw new Error(`shifted title @${offset} ${JSON.stringify(text)}: ${why}`); };
+  const original = Buffer.concat([encodeCp949(text), MOVED_END]);
+  if (!buf.subarray(offset, offset + original.length).equals(original)) fail('unexpected original string');
+  const pe = parsePE(buf);
+  const titles = pointersTo(buf, TITLE_TABLE, pe.fileToVA(offset));
+  if (titles.join() !== `${slot}`) fail(`pointers at [${titles}], expected [${slot}]`);
+  const starts = pointersTo(buf, TITLE_START_SLOTS, pe.fileToVA(start));
+  if (starts.join() !== `${startSlot}`) fail(`start pointers at [${starts}], expected [${startSlot}]`);
+  const end = start + from.length / 2;
+  if (buf.toString('hex', start, end) !== from) fail(`unexpected start position @${start}`);
+  out.write(to, start, 'hex');
+  return [start, end];
 }
 
 function assertOnlyChanged(buf, out, ranges) {
@@ -246,6 +292,10 @@ function build(buf, entries) {
     const last = unit[unit.length - 1];
     const spanEnd = last.offset + last.length + 4;
     changed.push([unit[0].offset, spanEnd]);
+    if (unit[0].offset === SHIFTED_TITLE.offset) {
+      const line = unit[0].fixed || unit[0].text;
+      if (capByteLen(line) === SHIFTED_TITLE.glyphBytes) changed.push(shiftTitle(buf, out));
+    }
     if (p !== spanEnd) {
       throw new Error(`table unit @0x${unit[0].offset.toString(16)} repack ended at ${p}, expected ${spanEnd}`);
     }
